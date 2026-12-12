@@ -1,6 +1,7 @@
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
+require('./build');
 const manager = require('./manager');
 
 const ROOT = path.resolve(__dirname, '..');

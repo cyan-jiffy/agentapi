@@ -35,8 +35,8 @@ function main() {
   const build = stamp(names);
 
   const pages = [
-    ['agentapi.html', { lib: 'agentapi', view: 'gw', build, presets, levels }],
-    ['agentapi-usage.html', { lib: 'agentapi', view: 'usage', build }],
+    ['agentapi.html', { lib: 'agentapi', view: 'gw', build, platform: process.platform, presets, levels }],
+    ['agentapi-usage.html', { lib: 'agentapi', view: 'usage', build, platform: process.platform }],
   ];
   for (const [name, data] of pages) {
     const html = render(name, data);

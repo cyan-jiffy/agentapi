@@ -25,7 +25,7 @@ node bin/agentapi.js start|stop|restart|status|open
 | Kiro IDE 面 | `20901` / `20902` |
 | 数据目录 | `~/.agentapi`（`AGENT_API_HOME`） |
 
-只绑回环。密钥只进 macOS 钥匙串。
+只绑回环。密钥只进系统凭据存储：macOS Keychain / Windows DPAPI。
 
 ## 功能
 
@@ -51,6 +51,12 @@ web/public/         生成页
 ```sh
 npm run build       # 重新生成 web/public
 ```
+
+## 平台
+
+- macOS：钥匙进 Keychain。
+- Windows：钥匙用 DPAPI 加密存在 `secrets.dpapi.json`，页面片段是 PowerShell。
+- Linux 未适配。
 
 ## License
 

@@ -4,7 +4,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 
-// AGENT_API_HOME 只用于同机第二实例;不能用 HOME 代替:macOS security 靠 HOME 定位登录钥匙串,换掉后任何密钥都查不到,症状却是"未配置上游密钥"。
+// AGENT_API_HOME 只用于同机第二实例;不能用 HOME 代替:系统凭据存储靠 HOME 定位,换掉后任何密钥都查不到,症状却是"未配置上游密钥"。
 const DIR = process.env.AGENT_API_HOME
   ? path.resolve(process.env.AGENT_API_HOME)
   : path.join(os.homedir(), '.agentapi');

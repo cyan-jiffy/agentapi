@@ -12,6 +12,7 @@ const PORT_FALLBACK = 20900;
 const LOG_CAP = 600;
 const PROBE_MS = 700;
 const KILL_GRACE_MS = 3000;
+const IS_WIN = process.platform === 'win32';
 
 const PROCS = { child: null, startedAt: null, exitCode: null, signal: null, log: [] };
 
@@ -57,7 +58,26 @@ function probeHealth(port) {
   });
 }
 
+function netstatPid(port) {
+  return new Promise(resolve => {
+    if (!port) return resolve(null);
+    execFile('netstat', ['-ano'], { timeout: 5000, windowsHide: true }, (e, out) => {
+      if (e) return resolve(null);
+      const lines = String(out).split(/\r?\n/);
+      for (const line of lines) {
+        if (!/(LISTENING|LISTEN)/.test(line)) continue;
+        if (!line.includes(':' + port)) continue;
+        const cols = line.trim().split(/\s+/);
+        const pid = Number(cols[cols.length - 1]);
+        if (Number.isInteger(pid) && pid > 0) return resolve(pid);
+      }
+      resolve(null);
+    });
+  });
+}
+
 function lsofPid(port) {
+  if (IS_WIN) return netstatPid(port);
   return new Promise(resolve => {
     if (!port) return resolve(null);
     execFile('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'], { timeout: 3000 }, (e, out) => {
@@ -69,6 +89,14 @@ function lsofPid(port) {
 }
 
 function psCommand(pid) {
+  if (IS_WIN) {
+    return new Promise(resolve => {
+      const script = `(Get-CimInstance Win32_Process -Filter "ProcessId = ${Number(pid)}").CommandLine`;
+      execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { timeout: 5000, windowsHide: true }, (e, out) => {
+        resolve(e ? '' : String(out).trim());
+      });
+    });
+  }
   return new Promise(resolve => {
     execFile('ps', ['-o', 'command=', '-p', String(pid)], { timeout: 3000 }, (e, out) => {
       resolve(e ? '' : String(out).trim());
@@ -80,7 +108,9 @@ async function externalInfo(port) {
   const pid = await lsofPid(port);
   if (!pid) return { pid: null, why: `端口 ${port} 上没有可识别的监听进程` };
   const cmd = await psCommand(pid);
-  if (cmd && !cmd.includes(path.join('gateway', 'server.js'))) {
+  const marker = path.join('gateway', 'server.js');
+  const markerWin = marker.replace(/\//g, '\\');
+  if (cmd && !cmd.includes(marker) && !cmd.includes(markerWin)) {
     return { pid: null, why: `端口 ${port} 被别的进程占着:${cmd.slice(0, 120)}` };
   }
   return { pid, cmd };
@@ -102,8 +132,11 @@ async function stopPid(pid) {
     if (!pidAlive(pid)) return { ok: true, pid, owner: 'external' };
   }
   try { process.kill(pid, 'SIGKILL'); } catch {}
+  if (IS_WIN && pidAlive(pid)) {
+    await new Promise(resolve => execFile('taskkill', ['/PID', String(pid), '/T', '/F'], { timeout: 5000, windowsHide: true }, () => resolve()));
+  }
   await sleep(250);
-  return pidAlive(pid) ? { ok: false, error: `pid ${pid} 在 SIGKILL 后仍活着` } : { ok: true, pid, owner: 'external', killed: 'SIGKILL' };
+  return pidAlive(pid) ? { ok: false, error: `pid ${pid} 在强杀后仍活着` } : { ok: true, pid, owner: 'external', killed: 'SIGKILL' };
 }
 
 function status() {

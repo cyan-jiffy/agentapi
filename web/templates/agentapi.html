@@ -581,19 +581,34 @@ function checkType(){
 
 function renderSnippet(){
   const tok = GW.token || '<本机口令>';
-  $g('#gwSnippetClaude').textContent =
-    `ANTHROPIC_BASE_URL=${GW.base} \\\n` +
-    `ANTHROPIC_AUTH_TOKEN=${tok} \\\n` +
-    `ANTHROPIC_MODEL=claude-sonnet-5 \\\n` +
-    `ANTHROPIC_SMALL_FAST_MODEL=claude-haiku-4-5 \\\n` +
-    `claude\n\n` +
-    `# 常驻写法(写进 shell 配置)\n` +
-    `export ANTHROPIC_BASE_URL=${GW.base}\n` +
-    `export ANTHROPIC_AUTH_TOKEN=${tok}\n` +
-    `export ANTHROPIC_MODEL=claude-sonnet-5\n` +
-    `export ANTHROPIC_SMALL_FAST_MODEL=claude-haiku-4-5`;
+  const win = DATA.platform === 'win32';
+  if(win){
+    $g('#gwSnippetClaude').textContent =
+      `$env:ANTHROPIC_BASE_URL="${GW.base}"\n` +
+      `$env:ANTHROPIC_AUTH_TOKEN="${tok}"\n` +
+      `$env:ANTHROPIC_MODEL="claude-sonnet-5"\n` +
+      `$env:ANTHROPIC_SMALL_FAST_MODEL="claude-haiku-4-5"\n` +
+      `claude\n\n` +
+      `# 常驻写法(新开终端生效)\n` +
+      `setx ANTHROPIC_BASE_URL "${GW.base}"\n` +
+      `setx ANTHROPIC_AUTH_TOKEN "${tok}"\n` +
+      `setx ANTHROPIC_MODEL "claude-sonnet-5"\n` +
+      `setx ANTHROPIC_SMALL_FAST_MODEL "claude-haiku-4-5"`;
+  } else {
+    $g('#gwSnippetClaude').textContent =
+      `ANTHROPIC_BASE_URL=${GW.base} \\\n` +
+      `ANTHROPIC_AUTH_TOKEN=${tok} \\\n` +
+      `ANTHROPIC_MODEL=claude-sonnet-5 \\\n` +
+      `ANTHROPIC_SMALL_FAST_MODEL=claude-haiku-4-5 \\\n` +
+      `claude\n\n` +
+      `# 常驻写法(写进 shell 配置)\n` +
+      `export ANTHROPIC_BASE_URL=${GW.base}\n` +
+      `export ANTHROPIC_AUTH_TOKEN=${tok}\n` +
+      `export ANTHROPIC_MODEL=claude-sonnet-5\n` +
+      `export ANTHROPIC_SMALL_FAST_MODEL=claude-haiku-4-5`;
+  }
 
-  $g('#gwSnippetCodex').textContent =
+  const codexCfg =
     `# ~/.codex/config.toml\n` +
     `model = "claude-sonnet-5"\n` +
     `model_provider = "agentapi"\n\n` +
@@ -601,10 +616,12 @@ function renderSnippet(){
     `name = "agentapi"\n` +
     `base_url = "${GW.base}/v1"\n` +
     `wire_api = "responses"\n` +
-    `env_key = "AGENTAPI_TOKEN"\n\n` +
-    `# 环境里(写进 shell 配置就能常驻)\n` +
-    `export AGENTAPI_TOKEN=${tok}`;
+    `env_key = "AGENTAPI_TOKEN"\n\n`;
+  $g('#gwSnippetCodex').textContent = codexCfg + (win
+    ? `$env:AGENTAPI_TOKEN="${tok}"\n\n# 常驻写法\nsetx AGENTAPI_TOKEN "${tok}"`
+    : `# 环境里(写进 shell 配置就能常驻)\nexport AGENTAPI_TOKEN=${tok}`);
 }
+
 async function loadLog(){
   if(!GW.svc || !GW.svc.running){ $g('#gwLog').textContent = '(未启动)'; $g('#gwLogN').textContent = ''; return; }
   const { json } = await gw('/log?tail=200');
@@ -1149,6 +1166,14 @@ $g('#foToggle').addEventListener('click', async () => {
   else say('#foMsg', json.error || '失败', 'err');
 });
 
+if(DATA.platform === 'win32'){
+  const kt = document.querySelector('[data-client-tab="kiro"]');
+  const kp = document.querySelector('[data-client-pane="kiro"]');
+  if(kt) kt.hidden = true;
+  if(kp) kp.hidden = true;
+  const ks = document.getElementById('gwKiroSec');
+  if(ks) ks.hidden = true;
+}
 document.querySelectorAll('[data-client-tab]').forEach((btn) => {
   btn.addEventListener('click', () => {
     const id = btn.dataset.clientTab;

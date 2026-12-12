@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* AgentAPI 的本机 CLI:只负责起停控制台;网关由控制台托管层按需拉起。 */
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
 const fs = require('fs');
 const http = require('http');
 const os = require('os');
@@ -13,6 +13,7 @@ const PORT = Number(process.env.AGENTAPI_WEB_PORT) || 20800;
 const PID_FILE = path.join(DATA_DIR, 'web.pid');
 const LOG_FILE = path.join(DATA_DIR, 'web.log');
 const URL = `http://localhost:${PORT}/agentapi.html`;
+const IS_WIN = process.platform === 'win32';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const say = s => process.stdout.write(s + '\n');
@@ -39,7 +40,19 @@ async function running() {
 
 function lsofPid() {
   return new Promise(resolve => {
-    const { execFile } = require('child_process');
+    if (IS_WIN) {
+      execFile('netstat', ['-ano'], { timeout: 5000, windowsHide: true }, (e, out) => {
+        if (e) return resolve(null);
+        for (const line of String(out).split(/\r?\n/)) {
+          if (!/(LISTENING|LISTEN)/.test(line) || !line.includes(':' + PORT)) continue;
+          const cols = line.trim().split(/\s+/);
+          const pid = Number(cols[cols.length - 1]);
+          if (Number.isInteger(pid) && pid > 0) return resolve(pid);
+        }
+        resolve(null);
+      });
+      return;
+    }
     execFile('lsof', ['-nP', `-iTCP:${PORT}`, '-sTCP:LISTEN', '-t'], { timeout: 3000 }, (e, out) => {
       if (e) return resolve(null);
       resolve(Number(String(out).split('\n').map(s => s.trim()).find(Boolean)) || null);
@@ -85,7 +98,12 @@ async function stop() {
     await sleep(150);
     try { process.kill(pid, 0); } catch { say('✓ AgentAPI 已停'); return; }
   }
-  say(`? pid ${pid} 还没退;可稍后重试或 kill ${pid}`);
+  if (IS_WIN) {
+    await new Promise(resolve => execFile('taskkill', ['/PID', String(pid), '/T', '/F'], { timeout: 5000, windowsHide: true }, () => resolve()));
+    await sleep(250);
+    try { process.kill(pid, 0); } catch { say('✓ AgentAPI 已停'); return; }
+  }
+  say(`? pid ${pid} 还没退;可稍后重试或手动结束`);
 }
 
 async function status() {
@@ -103,7 +121,12 @@ async function status() {
 }
 
 function open() {
-  const cmd = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'start' : 'xdg-open';
+  if (IS_WIN) {
+    const child = spawn('cmd.exe', ['/c', 'start', '', URL], { detached: true, stdio: 'ignore', windowsHide: true });
+    child.unref();
+    return;
+  }
+  const cmd = process.platform === 'darwin' ? 'open' : 'xdg-open';
   const child = spawn(cmd, [URL], { detached: true, stdio: 'ignore' });
   child.unref();
 }
