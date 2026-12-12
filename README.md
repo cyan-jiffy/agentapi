@@ -51,3 +51,7 @@ web/public/         生成页
 ```sh
 npm run build       # 重新生成 web/public
 ```
+
+## License
+
+MIT
