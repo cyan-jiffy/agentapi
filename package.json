@@ -1,0 +1,21 @@
+{
+  "name": "agentapi",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AgentAPI — 本机网关：多上游、多钥匙、模型目录与用量账本",
+  "type": "commonjs",
+  "bin": {
+    "agentapi": "bin/agentapi.js"
+  },
+  "scripts": {
+    "build": "node web/build.js",
+    "start": "node bin/agentapi.js start",
+    "stop": "node bin/agentapi.js stop",
+    "restart": "node bin/agentapi.js restart",
+    "status": "node bin/agentapi.js status",
+    "dev": "node web/server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

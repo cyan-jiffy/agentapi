@@ -1,0 +1,26 @@
+  <main class="app-main">
+    <div class="eyebrow">AgentAPI</div>
+    <div class="page-head">
+      <div>
+        <h1>AgentAPI</h1>
+        <div class="sub">本机网关 · 只绑回环 · 上游、钥匙与客户端
+          <span class="build" id="gwBuild" title="页面构建版本。改了模板重新生成就会变;对不上就是浏览器还拿着旧页">build <b>—</b></span></div>
+      </div>
+      <div class="actions">
+        <button class="btn" id="gwTest" type="button" title="用当前配置打一发最小请求">✓ 测一下</button>
+        <button class="btn" id="gwRefresh" type="button">⟳ 刷新</button>
+        <button class="btn" id="gwRestart" type="button" title="停止并重新启动网关（三个口一起）">↻ 重启</button>
+        <button class="btn primary" id="gwPower" type="button">⏻ 启动</button>
+      </div>
+    </div>
+
+    <div class="gw-strip" id="gwStrip"><span class="gw-kv">正在读取…</span></div>
+
+    <!-- 离线横幅:说的是网关/托管层的状态,与「这是哪一页」无关,所以两页共用一条。 -->
+    <div class="gw-off banner" id="gwOff" hidden></div>
+
+    <!-- 两个 tab:状态条与右上那排按钮留在 tab 之外(页面级,两页都要看),tab 本身是真链接 —— 一 tab 一份文档,刷新/收藏/后退都是浏览器原生行为,选中的那格由生成的 DATA.view 认。 -->
+    <nav class="gw-tabs" id="gwTabs" aria-label="Agent API">
+      <a class="gw-tab" href="agentapi.html" data-tab="gw">网关</a>
+      <a class="gw-tab" href="agentapi-usage.html" data-tab="usage">用量</a>
+    </nav>

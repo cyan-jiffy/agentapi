@@ -1,0 +1,248 @@
+const DATA = __DATA__;
+renderSide('agentapi');
+
+const PAGE = { dim: null, offline: null, afterBoot: null, afterTest: null, afterStatus: null };
+
+const GW = { port: 19900, base: '', probe: [], token: '', svc: null, cfg: null,
+             apiTypes: null,
+             presets: (DATA && DATA.presets) || {},
+             levels: (DATA && DATA.levels) || null,
+             usage: null };
+const $g = s => document.querySelector(s);
+let busy = false;
+
+$g('#gwBuild').innerHTML = 'build <b>' + (DATA.build || 'dev') + '</b>';
+
+async function svc(path, opt){
+  const r = await fetch('/api/services/agent-api' + path, opt).catch(() => null);
+  if(!r) return { __err: '控制台没应答' };
+  const j = await r.json().catch(() => null);
+  if(!j) return { __err: r.status === 404
+    ? '控制台进程里还没有托管层路由:重启 serve.js 后再试'
+    : '控制台返回 HTTP ' + r.status };
+  return j && j.service ? Object.assign({}, j, j.service) : j;
+}
+async function gw(path, opt){
+  if(!GW.token) return { status: 0, json: { error: '拿不到本机口令(网关没起来?)' } };
+  let r;
+  try {
+    r = await fetch(GW.base + '/__ctl' + path, Object.assign({}, opt, {
+      headers: Object.assign({ 'x-ctl-token': GW.token }, (opt && opt.headers) || {}),
+    }));
+  } catch(e) {
+    return { status: 0, json: { error: String(e.message || e) } };
+  }
+  return { status: r.status, json: await r.json().catch(() => ({})) };
+}
+
+function setBusy(on){
+  busy = on;
+  ['#gwPower', '#gwRestart', '#gwRefresh', '#gwTest', '#fSave', '#fReset', '#upAdd', '#upCancel', '#upEditorClose', '#keyAdd',
+   '#kwToggle', '#kwTrace', '#uwReload', '#uwPrune']
+    .forEach(s => { const el = $g(s); if(el) el.disabled = on; });
+}
+function say(sel, msg, tone){
+  const el = $g(sel); if(!el) return;
+  el.textContent = msg || '';
+  el.className = 'gw-say' + (tone ? ' ' + tone : '');
+  el.title = msg || '';
+}
+const stamp = () => new Date().toTimeString().slice(0, 8);
+
+function renderStrip(){
+  const s = GW.svc || {};
+  const st = (GW.cfg && GW.cfg.upstream) || {};
+  const on = !!s.running;
+  const own = s.owner === 'external' ? '(外部启动)' : '';
+  const cls = on ? (st.model ? '' : 'warn') : 'err';
+  $g('#gwStrip').className = 'gw-strip ' + cls;
+  $g('#gwStrip').innerHTML = `
+    <span class="gw-dot ${on ? 'on' : 'off'}"></span>
+    <span class="gw-kv">${on ? '运行中' : '已停止'} <b>${esc(s.label || 'agent-api')}</b> ${esc(own)}</span>
+    <span class="gw-kv">${esc((GW.base || 'http://127.0.0.1').replace('http://', ''))}</span>
+    ${s.pid ? `<span class="gw-kv">pid <b>${esc(String(s.pid))}</b></span>` : ''}
+    ${on && GW.cfg ? `<span class="gw-kv">上游 <b>${esc(st.preset || 'custom')}</b> · ${esc(st.model || '未选模型')}</span>
+      <span class="bd ${GW.cfg.hasKey ? 'ok' : 'fail'}">钥匙 ${GW.cfg.hasKey ? '已写入' : '未写入'}</span>` : ''}`;
+  $g('#gwPower').textContent = on ? '⏻ 停止' : '⏻ 启动';
+  const rs = $g('#gwRestart');
+  if(rs){ rs.disabled = !on || busy; rs.title = on ? '停止并重新启动网关（三个口一起）' : '网关没在跑，先点启动'; }
+  const up = $g('#gwUp');
+  if(up) up.textContent = GW.cfg ? (st.model || '—') : '—';
+  if(PAGE.afterStatus) PAGE.afterStatus();
+}
+
+const LOOPBACKS = port => [`http://127.0.0.1:${port}`, `http://[::1]:${port}`, `http://localhost:${port}`];
+async function pickBase(port){
+  const seen = [];
+  for(const b of LOOPBACKS(port)){
+    let tag;
+    try { const r = await fetch(b + '/__ctl/health', { cache: 'no-store' }); tag = 'HTTP ' + r.status; }
+    catch(e){ tag = '不通(' + String(e.message || e) + ')'; }
+    seen.push(b.replace('http://', '') + ' → ' + tag);
+    if(tag === 'HTTP 200') return [b, seen];
+  }
+  return [LOOPBACKS(port)[0], seen];   // 全不通:留着第一个,让后面的报错带上地址
+}
+
+async function diag(){
+  const bits = ['页面 ' + location.origin, '接口 ' + (GW.base || '?')];
+  bits.push('口令 ' + (GW.token ? GW.token.length + ' 字符' : '没取到'));
+  bits.push('回环 ' + (GW.probe || []).join(' / '));
+  return bits.join(' · ');
+}
+
+function renderOffline(head, msg, detail){
+  GW.cfg = null;
+  renderStrip();
+  const off = $g('#gwOff');
+  off.hidden = false;
+  off.innerHTML = `<h2>${esc(head)}</h2>
+    <p>${esc(msg || '')}</p>
+    ${detail ? `<p class="diag">${esc(detail)}</p>` : ''}`;
+  if(PAGE.dim) $g(PAGE.dim).classList.add('dim');
+  if(PAGE.offline) PAGE.offline();
+}
+
+async function reload(){
+  GW.svc = await svc('');
+  if(GW.svc.__err){ renderOffline('读不到托管层', GW.svc.__err); return; }
+  GW.port = GW.svc.port || GW.port;
+  const t = await svc('/token');
+  GW.token = t.ok ? t.token : '';
+  if(GW.svc.running){ const [b, seen] = await pickBase(GW.port); GW.base = b; GW.probe = seen; }
+  else { GW.base = `http://127.0.0.1:${GW.port}`; GW.probe = []; }
+
+  if(!GW.svc.running){
+    renderOffline('网关已停止',
+      '点右上「⏻ 启动」把它拉起来;上游与钥匙的写入要经网关自己的控制面,所以得先起它。',
+      GW.svc.bad ? '托管层报告:' + GW.svc.bad : '');
+    return;
+  }
+
+  let c = { status: 0, json: null };
+  for(let i = 0; i < 4; i++){
+    c = await gw('/config');
+    if((c.json && c.json.ok) || c.status) break;
+    await new Promise(r => setTimeout(r, 400));
+  }
+  if(!c.status && GW.svc.running){
+    const [b, seen] = await pickBase(GW.port);
+    if(b !== GW.base){ GW.base = b; GW.probe = seen; c = await gw('/config'); }
+    else GW.probe = seen;
+  }
+  if(!c.json || !c.json.ok){
+    renderOffline('网关在跑,但控制面没应答',
+      (c.json && c.json.error) || '口令或端口不对', await diag());
+    return;
+  }
+  const s = await gw('/status');
+  GW.cfg = Object.assign({}, c.json.config, (s.json && s.json.status) || {});
+  GW.apiTypes = (s.json && s.json.status && s.json.status.apiTypes) || null;
+  const lv = GW.cfg.reasoning;
+  if(lv && Array.isArray(lv.options) && lv.options.length){
+    GW.levels = Object.assign({}, GW.levels, { values: lv.options, default: lv.default });
+  }
+  $g('#gwOff').hidden = true;                    // 起来了 → 收横幅、去压暗
+  if(PAGE.dim) $g(PAGE.dim).classList.remove('dim');
+  renderStrip();
+  if(PAGE.afterBoot) await PAGE.afterBoot();
+}
+
+async function waitFor(want, ms){
+  const t0 = Date.now();
+  while(Date.now() - t0 < ms){
+    await new Promise(r => setTimeout(r, 250));
+    const s = await svc('');
+    if(s.__err) continue;
+    GW.svc = s; renderStrip();
+    if(!!s.running === want) return true;
+  }
+  return false;
+}
+
+$g('#gwPower').addEventListener('click', async () => {
+  if(busy) return;
+  setBusy(true);
+  try {
+    const s0 = await svc('');
+    if(s0.__err){ toast(s0.__err, 'err'); return; }
+    GW.svc = s0; renderStrip();
+    const running = !!s0.running;
+    const r = await svc(running ? '/stop' : '/start', { method: 'POST' });
+    if(r.__err){ toast(r.__err, 'err'); return; }
+    if(r.ok === false){ toast(r.error || '操作失败', 'err'); return; }
+    const ok = await waitFor(!running, running ? 8000 : 15000);
+    toast(ok ? (running ? '已停机' : '已启动') : ((running ? '停机' : '启动') + '超时,看下面的日志'), ok ? 'ok' : 'err');
+  } finally {
+    setBusy(false);      // 无论怎么出去,按钮都得解冻
+  }
+  await reload();
+});
+$g('#gwRestart').addEventListener('click', async () => {
+  if(busy) return;
+  let s0;
+  try {
+    s0 = await svc('');
+    if(s0.__err){ toast(s0.__err, 'err'); return; }
+    if(!s0.running){ toast('网关没在跑，先点启动', 'err'); return; }
+    GW.svc = s0; renderStrip();
+    const oldPid = s0.pid;
+    setBusy(true);
+    const r = await svc('/restart', { method: 'POST' });
+    if(r.__err){ toast(r.__err, 'err'); return; }
+    if(r.ok === false){ toast(r.error || '重启失败', 'err'); return; }
+    let ok = false;
+    const t0 = Date.now();
+    while(Date.now() - t0 < 20000){
+      await new Promise(res => setTimeout(res, 250));
+      const s = await svc('');
+      if(s.__err) continue;
+      GW.svc = s; renderStrip();
+      if(s.running && s.pid && s.pid !== oldPid){ ok = true; break; }
+    }
+    toast(ok ? '已重启' : '重启超时，看下面的日志', ok ? 'ok' : 'err');
+  } finally {
+    setBusy(false);      // 无论怎么出去,按钮都得解冻
+  }
+  await reload();
+});
+$g('#gwRefresh').addEventListener('click', () => { reload().then(() => toast('已刷新')); });
+$g('#gwTest').addEventListener('click', async () => {
+  if(busy) return;
+  if(!GW.svc || !GW.svc.running){ toast('网关没起来', 'err'); return; }
+  if(!GW.cfg || !GW.cfg.hasKey){ toast('还没写上游钥匙', 'err'); return; }
+  setBusy(true);
+  const { json } = await gw('/test', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  setBusy(false);
+  if(json.ok) toast(`上游通了(${json.ms}ms · ${json.model})`, 'ok');
+  else toast('上游不通: ' + (json.error || '未知'), 'err');
+  if(PAGE.afterTest) PAGE.afterTest();
+});
+
+async function pollStatus(){
+  if(busy || document.hidden) return;
+  const s = await svc('');
+  if(s.__err) return;
+  const prev = GW.svc || {};
+  const was = !!prev.running, now = !!s.running;
+  GW.svc = s;
+  if(now && !GW.cfg){ reload(); return; }                // 起来了但还没加载过 → 走完整加载
+  if(now === was){ if(now && s.pid !== prev.pid) renderStrip(); return; }
+  if(now) reload();                                      // 起来 → 完整加载(收横幅、去压暗)
+  else renderOffline('网关已停止', '它由控制台托管,控制台重启也会把它带走。');
+}
+setInterval(pollStatus, 4000);
+
+document.querySelectorAll('.gw-tabs a').forEach(a => {
+  const on = a.dataset.tab === DATA.view;
+  a.classList.toggle('on', on);
+  if(on) a.setAttribute('aria-current', 'page');
+});
+
+function boot(){
+  if(!served){
+    renderOffline('页面没走 serve.js', '这个页面要在 serve.js 下打开(uv run console/serve.js)。');
+    return;
+  }
+  reload().catch(e => renderOffline('页面自己出错了', String((e && e.message) || e)));
+}

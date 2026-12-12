@@ -1,0 +1,879 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentAPI · 用量</title>
+<style>
+  :root{
+    --n-0:#ffffff; --n-1:#fafafa; --n-2:#f4f4f5; --n-3:#e9e9ec; --n-4:#d6d6da;
+    --n-5:#a5a5ad; --n-6:#74747d; --n-7:#55555e; --n-8:#3d3d45; --n-9:#1a1a1e;
+    --bg:var(--n-1); --panel:var(--n-0); --bg-subtle:var(--n-2);
+    --line:var(--n-3); --line-strong:var(--n-4);
+    --ink:var(--n-9); --body:var(--n-8); --muted:var(--n-5); --secondary:var(--n-6);
+    --accent:var(--n-9); --accent-ink:var(--n-0); --accent-hover:var(--n-8);
+    --pass-fg:#15703c; --pass-bg:#eef9f2; --pass-bd:#bfe3cd;
+    --warn-fg:#96580a; --warn-bg:#fdf6e9; --warn-bd:#e8d3a6;
+    --fail-fg:#a92a22; --fail-bg:#fdf1f0; --fail-bd:#ecc4c0;
+    --font-sans:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI",system-ui,sans-serif;
+    --font-mono:"Cascadia Mono",Consolas,"Sarasa Mono SC",ui-monospace,monospace;
+    --fs-micro:11px; --fs-tiny:12px; --fs-small:13px; --fs-body:14px;
+    --fs-lead:16px; --fs-h3:18px; --fs-h2:21px; --fs-h1:28px;
+    --r-sm:6px; --r-md:10px; --r-lg:14px; --r-pill:999px;
+    --shadow-sm:0 1px 2px rgba(20,20,24,.05); --shadow-md:0 2px 12px rgba(20,20,24,.10);
+    --ease-out:cubic-bezier(.23,1,.32,1); --dur:140ms;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --n-0:#1b1b1f; --n-1:#121215; --n-2:#242429; --n-3:#303036; --n-4:#3e3e46;
+      --n-5:#6e6e78; --n-6:#9a9aa4; --n-7:#bdbdc5; --n-8:#dededf; --n-9:#f7f7f8;
+      --accent:var(--n-9); --accent-ink:var(--n-1); --accent-hover:var(--n-8);
+      --pass-fg:#5fd08b; --pass-bg:#12251a; --pass-bd:#245c39;
+      --warn-fg:#e5b155; --warn-bg:#271e0d; --warn-bd:#5f4718;
+      --fail-fg:#f08a83; --fail-bg:#2a1615; --fail-bd:#6b2a26;
+      --shadow-sm:0 1px 2px rgba(0,0,0,.4); --shadow-md:0 2px 10px rgba(0,0,0,.5);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--body);font:14px/1.6 var(--font-sans);-webkit-font-smoothing:antialiased}
+  [hidden]{display:none !important}
+  a{color:var(--ink);text-decoration:none}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  ::-webkit-scrollbar{width:6px;height:6px}
+  ::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:var(--r-pill)}
+  ::-webkit-scrollbar-track{background:transparent}
+
+  .app{height:100vh;display:grid;grid-template-columns:200px minmax(0,1fr);overflow:hidden}
+  .sidebar{background:var(--panel);border-right:1px solid var(--line);padding:24px 12px;
+    display:flex;flex-direction:column;gap:20px;overflow-y:auto}
+  .brand-block{display:flex;flex-direction:column;gap:4px;padding:0 10px}
+  .brand{display:flex;align-items:center;gap:10px;font-size:var(--fs-lead);font-weight:700;
+    letter-spacing:-.015em;color:var(--ink);white-space:nowrap}
+  .brand::before{content:"A";display:inline-grid;place-items:center;width:32px;height:32px;border-radius:var(--r-md);
+    background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:16px;line-height:1}
+  .brand-block small{color:var(--muted);font-size:var(--fs-micro);padding-left:42px;line-height:1.4}
+  .side-nav{display:flex;flex-direction:column;gap:2px}
+  .nav-item{position:relative;display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border:0;
+    border-radius:var(--r-md);background:transparent;color:var(--body);font-size:var(--fs-small);
+    font-weight:600;cursor:pointer;text-align:left;font-family:var(--font-sans)}
+  .nav-item i{width:20px;text-align:center;font-style:normal;color:var(--muted)}
+  .nav-item:hover{background:var(--bg-subtle)}
+  .nav-item.active{background:var(--bg-subtle);font-weight:700;color:var(--ink)}
+  .nav-item.active i{color:var(--ink)}
+  .nav-item.active::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:2px;
+    border-radius:var(--r-pill);background:var(--accent)}
+  .side-foot{margin-top:auto;color:var(--muted);font-size:var(--fs-micro);font-family:var(--font-mono);
+    line-height:1.8;padding:0 10px}
+
+  .app-main{display:flex;flex-direction:column;min-width:0;overflow:hidden;padding:24px 32px;gap:14px}
+  .eyebrow{font-size:var(--fs-micro);font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+  .page-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;
+    padding-bottom:12px;border-bottom:1px solid var(--line)}
+  .page-head h1{font-size:var(--fs-h2);font-weight:700;letter-spacing:-.015em;line-height:1.1;margin:0;color:var(--ink)}
+  .page-head .sub{color:var(--secondary);font-size:var(--fs-small)}
+  .actions{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{font-size:var(--fs-small);font-weight:600;padding:6px 14px;border-radius:var(--r-md);cursor:pointer;
+    transition:background var(--dur),border-color var(--dur);line-height:1.5;
+    background:var(--panel);color:var(--ink);border:1px solid var(--line-strong)}
+  .btn:active{transform:scale(.97)}
+  .btn:hover{border-color:var(--accent)}
+  .btn.primary{background:var(--accent);color:var(--accent-ink);border:1px solid var(--accent)}
+  .btn.primary:hover{background:var(--accent-hover)}
+  .btn.danger{background:var(--fail-bg);color:var(--fail-fg);border:1px solid var(--fail-bd)}
+  .btn.danger:hover{border-color:var(--fail-fg)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .bd{font-size:var(--fs-micro);font-weight:700;padding:3px 8px;border-radius:var(--r-sm);
+    border:1px solid transparent;white-space:nowrap}
+  .bd.ok{background:var(--pass-bg);color:var(--pass-fg);border-color:var(--pass-bd)}
+  .bd.fail{background:var(--fail-bg);color:var(--fail-fg);border-color:var(--fail-bd)}
+  .empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:44px 16px;
+    color:var(--muted);text-align:center;gap:8px}
+  .empty .ic{font-size:28px;opacity:.4}
+  .empty h2{font-size:var(--fs-lead);color:var(--secondary);font-weight:600;margin:0}
+  .empty p{font-size:var(--fs-small);max-width:300px;margin:0}
+  .toast{position:fixed;right:22px;bottom:22px;z-index:120;max-width:min(520px,calc(100vw - 44px));
+    padding:10px 16px;border-radius:var(--r-md);background:var(--accent);color:var(--accent-ink);
+    font-size:var(--fs-small);font-weight:600;box-shadow:var(--shadow-md);animation:toastin .18s var(--ease-out)}
+  .toast.err{background:var(--fail-fg);color:#fff}
+  .toast.ok{background:var(--pass-fg);color:#fff}
+  .toast span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  @keyframes toastin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+  @media (max-width:760px){
+    .app{grid-template-columns:1fr;height:auto}
+    .sidebar{display:none}
+    .app-main{padding:16px;overflow:visible}
+  }
+</style>
+<script>
+  const served = location.protocol === 'http:' || location.protocol === 'https:';
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  }
+  function renderSide(){
+    const side = document.getElementById('side');
+    if (!side) return;
+    const usage = /agentapi-usage\.html$/.test(location.pathname);
+    side.innerHTML = `
+      <div class="brand-block">
+        <a class="brand" href="agentapi.html"><span class="bn">AgentAPI</span></a>
+        <small>本机网关</small>
+      </div>
+      <nav class="side-nav" aria-label="主导航">
+        <a class="nav-item${usage ? '' : ' active'}" href="agentapi.html"><i>⌁</i><span>网关</span></a>
+        <a class="nav-item${usage ? ' active' : ''}" href="agentapi-usage.html"><i>▥</i><span>用量</span></a>
+      </nav>
+      <div class="side-foot">本机 · 只绑回环<br>密钥只进钥匙串</div>`;
+  }
+  let _toastTimer = null;
+  function toast(msg, tone){
+    const el = document.createElement('div');
+    el.className = 'toast' + (tone ? ' ' + tone : '');
+    el.innerHTML = `<span>${esc(msg)}</span>`;
+    document.body.appendChild(el);
+    clearTimeout(_toastTimer);
+    _toastTimer = setTimeout(() => el.remove(), 3200);
+  }
+</script>
+
+</head>
+<body>
+<div class="app">
+  <aside id="side" class="sidebar"></aside>
+  <main class="app-main">
+    <div class="eyebrow">AgentAPI</div>
+    <div class="page-head">
+      <div>
+        <h1>AgentAPI</h1>
+        <div class="sub">本机网关 · 只绑回环 · 上游、钥匙与客户端
+          <span class="build" id="gwBuild" title="页面构建版本。改了模板重新生成就会变;对不上就是浏览器还拿着旧页">build <b>—</b></span></div>
+      </div>
+      <div class="actions">
+        <button class="btn" id="gwTest" type="button" title="用当前配置打一发最小请求">✓ 测一下</button>
+        <button class="btn" id="gwRefresh" type="button">⟳ 刷新</button>
+        <button class="btn" id="gwRestart" type="button" title="停止并重新启动网关（三个口一起）">↻ 重启</button>
+        <button class="btn primary" id="gwPower" type="button">⏻ 启动</button>
+      </div>
+    </div>
+
+    <div class="gw-strip" id="gwStrip"><span class="gw-kv">正在读取…</span></div>
+
+    <!-- 离线横幅:说的是网关/托管层的状态,与「这是哪一页」无关,所以两页共用一条。 -->
+    <div class="gw-off banner" id="gwOff" hidden></div>
+
+    <!-- 两个 tab:状态条与右上那排按钮留在 tab 之外(页面级,两页都要看),tab 本身是真链接 —— 一 tab 一份文档,刷新/收藏/后退都是浏览器原生行为,选中的那格由生成的 DATA.view 认。 -->
+    <nav class="gw-tabs" id="gwTabs" aria-label="Agent API">
+      <a class="gw-tab" href="agentapi.html" data-tab="gw">网关</a>
+      <a class="gw-tab" href="agentapi-usage.html" data-tab="usage">用量</a>
+    </nav>
+
+    <!-- 用量账本自成一页:柱图与几张表需要全宽,左右两栏的 .split 骨架装不下。 -->
+    <div class="panel" id="uwPanel">
+      <div class="panel-head">用量账本 <em id="uwAt">—</em>
+        <span class="uw-head-act">
+          <span class="gw-say" id="uwMsg"></span>
+          <button class="btn" id="uwReload" type="button">⟳ 刷新用量</button>
+        </span>
+      </div>
+      <div class="scroll" id="uwBody">
+        <div class="empty"><span class="ic">📊</span><h2>正在读取…</h2></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<style>
+  [hidden]{display:none !important}
+
+  .gw-strip{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:10px 16px;border:1px solid var(--line);
+    border-radius:var(--r-lg);background:var(--panel);font-size:var(--fs-small);flex:none}
+  .gw-strip.warn{border-color:var(--warn-bd);background:var(--warn-bg)}
+  .gw-strip.err{border-color:var(--fail-bd);background:var(--fail-bg)}
+  .gw-dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none}
+  .gw-dot.on{background:var(--pass-fg);box-shadow:0 0 0 3px var(--pass-bg)}
+  .gw-dot.off{background:var(--fail-fg);box-shadow:0 0 0 3px var(--fail-bg)}
+  .gw-kv{font-family:var(--font-mono);font-size:var(--fs-tiny);color:var(--secondary)}
+  .gw-kv b{color:var(--ink);font-weight:600}
+
+  .gwf .hint,.gw-sec .hint{font-size:var(--fs-micro);color:var(--muted);line-height:1.6}
+  .gw-say{font-size:var(--fs-micro);align-self:center;color:var(--muted);word-break:break-all}
+  .gw-say.ok{color:#3fae7a;font-weight:700}
+  .gw-say.err{color:var(--fail-fg);font-weight:700}
+
+  .gw-sec{padding:14px 20px;border-bottom:1px solid var(--line)}
+  .gw-sec h3{margin:0 0 10px;font-size:var(--fs-micro);text-transform:uppercase;letter-spacing:.09em;
+    color:var(--secondary);font-weight:700;display:flex;align-items:center;gap:8px}
+  .gw-tail{font-style:normal;color:var(--muted);text-transform:none;letter-spacing:0;font-family:var(--font-mono)}
+  .gw-keyrow{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+  .gw-keyrow input{flex:1 1 240px;min-width:180px;padding:7px 12px;border:1px solid var(--line-strong);
+    border-radius:var(--r-md);background:var(--bg);color:var(--ink);font-size:var(--fs-small);
+    font-family:var(--font-mono);outline:none}
+  .gw-keyrow input:focus{border-color:var(--accent)}
+  .gw-sniplabel{font-size:var(--fs-micro);font-weight:700;letter-spacing:.06em;color:var(--secondary);margin-bottom:6px}
+  .gw-sniplabel{display:flex;align-items:center;gap:10px}
+  .gw-sniplabel .gw-launch{margin-left:auto;padding:2px 10px;font-size:var(--fs-micro);
+    font-weight:600;letter-spacing:0;text-transform:none;flex:0 0 auto}
+  .gw-tbl{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:var(--r-md);
+    background:var(--bg);margin:0 0 6px}
+  .gw-tbl .empty{padding:10px 14px;font-size:var(--fs-micro);color:var(--muted);line-height:1.6}
+
+  .gw-off{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 16px;
+    color:var(--muted);text-align:center;gap:8px}
+  .gw-off .ic{font-size:28px;opacity:.4}
+  .gw-off h2{font-size:var(--fs-lead);color:var(--secondary);font-weight:600;margin:0}
+  .gw-off p{font-size:var(--fs-small);max-width:340px;margin:0}
+  .gw-off.banner{padding:18px 20px;text-align:left;align-items:flex-start;background:var(--n-1)}
+  .gw-off .diag{font-family:var(--font-mono);font-size:var(--fs-micro);color:var(--muted);
+    max-width:100%;word-break:break-all;border-top:1px solid var(--line);padding-top:8px;margin-top:2px}
+
+  .build{font-family:var(--mono,ui-monospace,monospace);font-size:var(--fs-micro);opacity:.55;
+    border:1px solid var(--line);border-radius:4px;padding:1px 6px;margin-left:8px;white-space:nowrap}
+  @media (max-width:760px){ .gw-keyrow{flex-direction:column;align-items:stretch} }
+
+  .gw-tabs{display:flex;gap:4px;flex:none;border-bottom:1px solid var(--line);margin:-6px 0 0}
+  .gw-tab{display:inline-block;text-decoration:none;padding:7px 16px;border:0;
+    border-bottom:2px solid transparent;background:none;cursor:pointer;
+    font:600 var(--fs-small)/1 var(--font-sans);color:var(--muted);margin-bottom:-1px}
+  .gw-tab:hover{color:var(--ink)}
+  .gw-tab.on{color:var(--ink);border-bottom-color:var(--accent)}
+  .gw-tab:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+
+  #uwPanel{flex:1 1 auto;min-height:0}
+  .uw-head-act{display:flex;align-items:center;gap:8px}
+  .uw-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;
+    padding:14px 20px;border-bottom:1px solid var(--line)}
+  .uw-kpi{background:var(--bg-subtle);border:1px solid var(--line);border-radius:var(--r-md);padding:10px 12px;min-width:0}
+  .uw-kpi .k{font-size:var(--fs-micro);color:var(--muted);text-transform:uppercase;letter-spacing:.07em;
+    font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .uw-kpi .v{font:600 var(--fs-h3)/1.25 var(--font-mono);color:var(--ink);margin-top:4px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .uw-kpi .s{font-size:var(--fs-micro);color:var(--muted);margin-top:2px;line-height:1.5}
+  .uw-nil{color:var(--muted);font-weight:400}
+  .uw-chart{padding:4px 0}
+  .uw-chart svg{display:block;width:100%;height:auto;max-height:180px}
+  .uw-chart .bar{fill:var(--n-4)}
+  .uw-chart .bar:hover{fill:var(--accent)}
+  .uw-chart .axis{font:9px var(--font-mono);fill:var(--muted)}
+  .uw-tbl{width:100%;border-collapse:collapse;font-size:var(--fs-micro)}
+  .uw-tbl th,.uw-tbl td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;
+    font-family:var(--font-mono);white-space:nowrap}
+  .uw-tbl th:first-child,.uw-tbl td:first-child{text-align:left;font-family:var(--font-sans);
+    max-width:280px;overflow:hidden;text-overflow:ellipsis}
+  .uw-tbl th{color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.06em;
+    font-size:10px;position:sticky;top:0;background:var(--panel)}
+  .uw-tbl tr:last-child td{border-bottom:0}
+  .uw-wrap{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:var(--r-md)}
+  .uw-wrap .empty{padding:10px 14px;font-size:var(--fs-micro);color:var(--muted);line-height:1.6}
+  .uw-atleast{color:var(--warn-fg);font-weight:700;font-size:10px}
+  .uw-recent details{border-bottom:1px solid var(--line)}
+  .uw-recent details:last-child{border-bottom:0}
+  .uw-recent summary{padding:5px 10px;cursor:pointer;font:11px/1.6 var(--font-mono);
+    color:var(--secondary);display:flex;gap:10px;flex-wrap:wrap;align-items:baseline}
+  .uw-recent summary:hover{background:var(--bg-subtle)}
+  .uw-recent summary .fail{color:var(--fail-fg);font-weight:700}
+  .uw-recent summary .m{color:var(--muted)}
+  .uw-recent pre{margin:0;padding:8px 12px;background:var(--bg-subtle);border-top:1px solid var(--line);
+    font:11px/1.6 var(--font-mono);white-space:pre-wrap;word-break:break-all;color:var(--body)}
+  .uw-pick{display:flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:var(--fs-micro);
+    padding:3px 0;color:var(--secondary)}
+  .uw-pick input{margin:0}
+</style>
+
+<script>
+const DATA = {"lib":"agentapi","view":"usage","build":"4d722cb7"};
+renderSide('agentapi');
+
+const PAGE = { dim: null, offline: null, afterBoot: null, afterTest: null, afterStatus: null };
+
+const GW = { port: 19900, base: '', probe: [], token: '', svc: null, cfg: null,
+             apiTypes: null,
+             presets: (DATA && DATA.presets) || {},
+             levels: (DATA && DATA.levels) || null,
+             usage: null };
+const $g = s => document.querySelector(s);
+let busy = false;
+
+$g('#gwBuild').innerHTML = 'build <b>' + (DATA.build || 'dev') + '</b>';
+
+async function svc(path, opt){
+  const r = await fetch('/api/services/agent-api' + path, opt).catch(() => null);
+  if(!r) return { __err: '控制台没应答' };
+  const j = await r.json().catch(() => null);
+  if(!j) return { __err: r.status === 404
+    ? '控制台进程里还没有托管层路由:重启 serve.js 后再试'
+    : '控制台返回 HTTP ' + r.status };
+  return j && j.service ? Object.assign({}, j, j.service) : j;
+}
+async function gw(path, opt){
+  if(!GW.token) return { status: 0, json: { error: '拿不到本机口令(网关没起来?)' } };
+  let r;
+  try {
+    r = await fetch(GW.base + '/__ctl' + path, Object.assign({}, opt, {
+      headers: Object.assign({ 'x-ctl-token': GW.token }, (opt && opt.headers) || {}),
+    }));
+  } catch(e) {
+    return { status: 0, json: { error: String(e.message || e) } };
+  }
+  return { status: r.status, json: await r.json().catch(() => ({})) };
+}
+
+function setBusy(on){
+  busy = on;
+  ['#gwPower', '#gwRestart', '#gwRefresh', '#gwTest', '#fSave', '#fReset', '#upAdd', '#upCancel', '#upEditorClose', '#keyAdd',
+   '#kwToggle', '#kwTrace', '#uwReload', '#uwPrune']
+    .forEach(s => { const el = $g(s); if(el) el.disabled = on; });
+}
+function say(sel, msg, tone){
+  const el = $g(sel); if(!el) return;
+  el.textContent = msg || '';
+  el.className = 'gw-say' + (tone ? ' ' + tone : '');
+  el.title = msg || '';
+}
+const stamp = () => new Date().toTimeString().slice(0, 8);
+
+function renderStrip(){
+  const s = GW.svc || {};
+  const st = (GW.cfg && GW.cfg.upstream) || {};
+  const on = !!s.running;
+  const own = s.owner === 'external' ? '(外部启动)' : '';
+  const cls = on ? (st.model ? '' : 'warn') : 'err';
+  $g('#gwStrip').className = 'gw-strip ' + cls;
+  $g('#gwStrip').innerHTML = `
+    <span class="gw-dot ${on ? 'on' : 'off'}"></span>
+    <span class="gw-kv">${on ? '运行中' : '已停止'} <b>${esc(s.label || 'agent-api')}</b> ${esc(own)}</span>
+    <span class="gw-kv">${esc((GW.base || 'http://127.0.0.1').replace('http://', ''))}</span>
+    ${s.pid ? `<span class="gw-kv">pid <b>${esc(String(s.pid))}</b></span>` : ''}
+    ${on && GW.cfg ? `<span class="gw-kv">上游 <b>${esc(st.preset || 'custom')}</b> · ${esc(st.model || '未选模型')}</span>
+      <span class="bd ${GW.cfg.hasKey ? 'ok' : 'fail'}">钥匙 ${GW.cfg.hasKey ? '已写入' : '未写入'}</span>` : ''}`;
+  $g('#gwPower').textContent = on ? '⏻ 停止' : '⏻ 启动';
+  const rs = $g('#gwRestart');
+  if(rs){ rs.disabled = !on || busy; rs.title = on ? '停止并重新启动网关（三个口一起）' : '网关没在跑，先点启动'; }
+  const up = $g('#gwUp');
+  if(up) up.textContent = GW.cfg ? (st.model || '—') : '—';
+  if(PAGE.afterStatus) PAGE.afterStatus();
+}
+
+const LOOPBACKS = port => [`http://127.0.0.1:${port}`, `http://[::1]:${port}`, `http://localhost:${port}`];
+async function pickBase(port){
+  const seen = [];
+  for(const b of LOOPBACKS(port)){
+    let tag;
+    try { const r = await fetch(b + '/__ctl/health', { cache: 'no-store' }); tag = 'HTTP ' + r.status; }
+    catch(e){ tag = '不通(' + String(e.message || e) + ')'; }
+    seen.push(b.replace('http://', '') + ' → ' + tag);
+    if(tag === 'HTTP 200') return [b, seen];
+  }
+  return [LOOPBACKS(port)[0], seen];   // 全不通:留着第一个,让后面的报错带上地址
+}
+
+async function diag(){
+  const bits = ['页面 ' + location.origin, '接口 ' + (GW.base || '?')];
+  bits.push('口令 ' + (GW.token ? GW.token.length + ' 字符' : '没取到'));
+  bits.push('回环 ' + (GW.probe || []).join(' / '));
+  return bits.join(' · ');
+}
+
+function renderOffline(head, msg, detail){
+  GW.cfg = null;
+  renderStrip();
+  const off = $g('#gwOff');
+  off.hidden = false;
+  off.innerHTML = `<h2>${esc(head)}</h2>
+    <p>${esc(msg || '')}</p>
+    ${detail ? `<p class="diag">${esc(detail)}</p>` : ''}`;
+  if(PAGE.dim) $g(PAGE.dim).classList.add('dim');
+  if(PAGE.offline) PAGE.offline();
+}
+
+async function reload(){
+  GW.svc = await svc('');
+  if(GW.svc.__err){ renderOffline('读不到托管层', GW.svc.__err); return; }
+  GW.port = GW.svc.port || GW.port;
+  const t = await svc('/token');
+  GW.token = t.ok ? t.token : '';
+  if(GW.svc.running){ const [b, seen] = await pickBase(GW.port); GW.base = b; GW.probe = seen; }
+  else { GW.base = `http://127.0.0.1:${GW.port}`; GW.probe = []; }
+
+  if(!GW.svc.running){
+    renderOffline('网关已停止',
+      '点右上「⏻ 启动」把它拉起来;上游与钥匙的写入要经网关自己的控制面,所以得先起它。',
+      GW.svc.bad ? '托管层报告:' + GW.svc.bad : '');
+    return;
+  }
+
+  let c = { status: 0, json: null };
+  for(let i = 0; i < 4; i++){
+    c = await gw('/config');
+    if((c.json && c.json.ok) || c.status) break;
+    await new Promise(r => setTimeout(r, 400));
+  }
+  if(!c.status && GW.svc.running){
+    const [b, seen] = await pickBase(GW.port);
+    if(b !== GW.base){ GW.base = b; GW.probe = seen; c = await gw('/config'); }
+    else GW.probe = seen;
+  }
+  if(!c.json || !c.json.ok){
+    renderOffline('网关在跑,但控制面没应答',
+      (c.json && c.json.error) || '口令或端口不对', await diag());
+    return;
+  }
+  const s = await gw('/status');
+  GW.cfg = Object.assign({}, c.json.config, (s.json && s.json.status) || {});
+  GW.apiTypes = (s.json && s.json.status && s.json.status.apiTypes) || null;
+  const lv = GW.cfg.reasoning;
+  if(lv && Array.isArray(lv.options) && lv.options.length){
+    GW.levels = Object.assign({}, GW.levels, { values: lv.options, default: lv.default });
+  }
+  $g('#gwOff').hidden = true;                    // 起来了 → 收横幅、去压暗
+  if(PAGE.dim) $g(PAGE.dim).classList.remove('dim');
+  renderStrip();
+  if(PAGE.afterBoot) await PAGE.afterBoot();
+}
+
+async function waitFor(want, ms){
+  const t0 = Date.now();
+  while(Date.now() - t0 < ms){
+    await new Promise(r => setTimeout(r, 250));
+    const s = await svc('');
+    if(s.__err) continue;
+    GW.svc = s; renderStrip();
+    if(!!s.running === want) return true;
+  }
+  return false;
+}
+
+$g('#gwPower').addEventListener('click', async () => {
+  if(busy) return;
+  setBusy(true);
+  try {
+    const s0 = await svc('');
+    if(s0.__err){ toast(s0.__err, 'err'); return; }
+    GW.svc = s0; renderStrip();
+    const running = !!s0.running;
+    const r = await svc(running ? '/stop' : '/start', { method: 'POST' });
+    if(r.__err){ toast(r.__err, 'err'); return; }
+    if(r.ok === false){ toast(r.error || '操作失败', 'err'); return; }
+    const ok = await waitFor(!running, running ? 8000 : 15000);
+    toast(ok ? (running ? '已停机' : '已启动') : ((running ? '停机' : '启动') + '超时,看下面的日志'), ok ? 'ok' : 'err');
+  } finally {
+    setBusy(false);      // 无论怎么出去,按钮都得解冻
+  }
+  await reload();
+});
+$g('#gwRestart').addEventListener('click', async () => {
+  if(busy) return;
+  let s0;
+  try {
+    s0 = await svc('');
+    if(s0.__err){ toast(s0.__err, 'err'); return; }
+    if(!s0.running){ toast('网关没在跑，先点启动', 'err'); return; }
+    GW.svc = s0; renderStrip();
+    const oldPid = s0.pid;
+    setBusy(true);
+    const r = await svc('/restart', { method: 'POST' });
+    if(r.__err){ toast(r.__err, 'err'); return; }
+    if(r.ok === false){ toast(r.error || '重启失败', 'err'); return; }
+    let ok = false;
+    const t0 = Date.now();
+    while(Date.now() - t0 < 20000){
+      await new Promise(res => setTimeout(res, 250));
+      const s = await svc('');
+      if(s.__err) continue;
+      GW.svc = s; renderStrip();
+      if(s.running && s.pid && s.pid !== oldPid){ ok = true; break; }
+    }
+    toast(ok ? '已重启' : '重启超时，看下面的日志', ok ? 'ok' : 'err');
+  } finally {
+    setBusy(false);      // 无论怎么出去,按钮都得解冻
+  }
+  await reload();
+});
+$g('#gwRefresh').addEventListener('click', () => { reload().then(() => toast('已刷新')); });
+$g('#gwTest').addEventListener('click', async () => {
+  if(busy) return;
+  if(!GW.svc || !GW.svc.running){ toast('网关没起来', 'err'); return; }
+  if(!GW.cfg || !GW.cfg.hasKey){ toast('还没写上游钥匙', 'err'); return; }
+  setBusy(true);
+  const { json } = await gw('/test', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  setBusy(false);
+  if(json.ok) toast(`上游通了(${json.ms}ms · ${json.model})`, 'ok');
+  else toast('上游不通: ' + (json.error || '未知'), 'err');
+  if(PAGE.afterTest) PAGE.afterTest();
+});
+
+async function pollStatus(){
+  if(busy || document.hidden) return;
+  const s = await svc('');
+  if(s.__err) return;
+  const prev = GW.svc || {};
+  const was = !!prev.running, now = !!s.running;
+  GW.svc = s;
+  if(now && !GW.cfg){ reload(); return; }                // 起来了但还没加载过 → 走完整加载
+  if(now === was){ if(now && s.pid !== prev.pid) renderStrip(); return; }
+  if(now) reload();                                      // 起来 → 完整加载(收横幅、去压暗)
+  else renderOffline('网关已停止', '它由控制台托管,控制台重启也会把它带走。');
+}
+setInterval(pollStatus, 4000);
+
+document.querySelectorAll('.gw-tabs a').forEach(a => {
+  const on = a.dataset.tab === DATA.view;
+  a.classList.toggle('on', on);
+  if(on) a.setAttribute('aria-current', 'page');
+});
+
+function boot(){
+  if(!served){
+    renderOffline('页面没走 serve.js', '这个页面要在 serve.js 下打开(uv run console/serve.js)。');
+    return;
+  }
+  reload().catch(e => renderOffline('页面自己出错了', String((e && e.message) || e)));
+}
+
+const num0 = n => (typeof n === 'number' ? n.toLocaleString('en-US') : null);
+const tok = n => (typeof n === 'number' ? num0(n) : '<span class="uw-nil">未知</span>');
+const usd = n => '$' + (typeof n === 'number' ? n.toFixed(4) : '?');
+function money(v, unpriced){
+  const tag = unpriced ? ' <span class="uw-atleast" title="这一组里有轮次没算出来,所以这是下限">至少</span>' : '';
+  return usd(v) + tag;
+}
+const ms = n => (typeof n === 'number' ? (n >= 1000 ? (n / 1000).toFixed(2) + 's' : n + 'ms') : '—');
+
+function chart(days){
+  if(!days.length) return '<div class="empty">这个区间里还没有按天分组的记录。</div>';
+  const W = 720, H = 120, PAD = 18, n = days.length;
+  const max = Math.max(1, ...days.map(d => d.rounds));
+  const bw = Math.max(2, Math.min(28, (W - PAD * 2) / n * 0.7));
+  const step = n > 1 ? (W - PAD * 2 - bw) / (n - 1) : 0;
+  const bars = days.map((d, i) => {
+    const h = Math.max(1, Math.round((H - PAD * 2) * d.rounds / max));
+    const x = PAD + i * step, y = H - PAD - h;
+    return `<rect class="bar" x="${x.toFixed(1)}" y="${y}" width="${bw.toFixed(1)}" height="${h}"><title>`
+      + esc(`${d.day} · ${d.rounds} 轮 · ${d.in == null ? '未知' : d.in} in / ${d.out == null ? '未知' : d.out} out`
+        + (d.unpriced ? ` · ${d.unpriced} 轮未计价` : '')) + '</title></rect>';
+  }).join('');
+  const a1 = PAD, a2 = W - PAD;
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="按天轮数">
+    ${bars}
+    <line x1="${a1}" y1="${H - PAD}" x2="${a2}" y2="${H - PAD}" stroke="var(--line-strong)"/>
+    <text class="axis" x="${a1}" y="${H - 5}">${esc(days[0].day)}</text>
+    <text class="axis" x="${a2}" y="${H - 5}" text-anchor="end">${esc(days[n - 1].day)}</text>
+  </svg>`;
+}
+
+function table(cols, rows){
+  if(!rows.length) return '<div class="empty">没有记录。</div>';
+  const head = cols.map(c => `<th>${esc(c.t)}</th>`).join('');
+  const body = rows.map(r => '<tr>' + cols.map(c => `<td>${c.f(r)}</td>`).join('') + '</tr>').join('');
+  return `<table class="uw-tbl"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+const cellIn = r => tok(r.in) + ' / ' + tok(r.out);
+
+function recentLine(r){
+  const bits = [
+    `<span class="m">${esc(String(r.t || '').replace('T', ' ').slice(0, 19))}</span>`,
+    `<b>${esc(r.client || r.face || '?')}</b>${r.role ? '/' + esc(r.role) : ''}`,
+    esc(r.model || '(没记模型)'),
+    r.ok === false ? `<span class="fail">失败</span>` : `<span class="m">${esc(r.reason || 'ok')}</span>`,
+    `<span class="m">${tok(r.in)}/${tok(r.out)}</span>`,
+    r.cr != null || r.miss != null ? `<span class="m">缓存 ${tok(r.cr)}/${tok(r.miss)}</span>` : '',
+    r.reasoning != null ? `<span class="m">思考 ${tok(r.reasoning)}</span>` : '',
+    `<span class="m">${esc(r.th || 'auto')}</span>`,
+    `<span class="m">${ms(r.ms)}</span>`,
+    r.ue > 1 ? `<span class="m">usage×${esc(String(r.ue))}</span>` : '',
+    r.nou ? '<span class="m">无 usage</span>' : '',
+    r.note ? `<span class="uw-atleast">降级</span>` : '',
+    r.err ? `<span class="fail">${esc(String(r.err).slice(0, 60))}</span>` : '',
+  ].filter(Boolean);
+  return `<details><summary>${bits.join(' ')}</summary><pre>${esc(JSON.stringify(r, null, 1))}</pre></details>`;
+}
+
+const empty = (sel, msg) => { const el = $g(sel); if(el) el.innerHTML = `<div class="empty">${esc(msg)}</div>`; };
+
+const UW = { months: 3, tail: 100 };
+
+async function loadUsage(){
+  const body = $g('#uwBody');
+  if(!GW.svc || !GW.svc.running){
+    body.innerHTML = '<div class="empty"><span class="ic">📊</span><h2>读不到用量</h2>'
+      + '<p>网关没在跑。它在跑的时候,这里会列出账本里的轮数、token 与估算费用。</p></div>';
+    $g('#uwAt').textContent = '—';
+    return;
+  }
+  const { json, status } = await gw('/usage?months=' + UW.months + '&tail=' + UW.tail);
+  if(!json || !json.ok){
+    body.innerHTML = `<div class="empty"><span class="ic">📊</span><h2>读不到用量</h2>`
+      + `<p>${esc((json && json.error) || ('控制面返回 HTTP ' + status))}</p></div>`;
+    $g('#uwAt').textContent = '—';
+    return;
+  }
+  GW.usage = json;
+  renderUsage(json);
+}
+
+function renderUsage(u){
+  const t = u.totals || {}, p = u.prices || {};
+  const body = $g('#uwBody');
+  $g('#uwAt').textContent = `${t.rounds || 0} 轮 · 最近 ${UW.months} 个月`;
+  const cacheHit = (t.cr != null && t.miss != null && (t.cr + t.miss) > 0)
+    ? (t.cr / (t.cr + t.miss) * 100).toFixed(1) + '%' : null;
+  const thinkShare = (t.reasoning != null && t.out) ? (t.reasoning / t.out * 100).toFixed(1) + '%' : null;
+
+  const kpi = (k, v, s) => `<div class="uw-kpi"><div class="k">${esc(k)}</div><div class="v">${v}</div>`
+    + (s ? `<div class="s">${s}</div>` : '') + '</div>';
+
+  const basisText = {
+    exact: '逐条按当时的单价算出来的。',
+    'assumed-miss': '有轮次上游没报缓存,那些按<b>全部未命中</b>价算 —— 偏高,是故意的方向。',
+    'lower-bound': '有模型不在价目表里,没算进去,所以这是<b>下限</b>。',
+    'no-usage': '一行用量都没有,这个数只可能是 0。',
+  }[t.costBasis] || '';
+
+  body.innerHTML = `
+    <div class="gw-sec">
+      <div class="hint">账本记的是<b>从这网关手里过</b>的每一轮:哪一格客户端、哪个模型、花了多少 token、
+        多久、成没成。费用是<b>估</b>的,拿价目表乘出来的,<b>不是账单</b> ——
+        对账请以上游为准。</div>
+    </div>
+
+    <div class="uw-kpis">
+      ${kpi('轮数', num0(t.rounds) || '0',
+        `成功 ${num0(t.okRounds) || 0} · 失败 ${num0(t.failRounds) || 0}`)}
+      ${kpi('输入 / 输出 token', cellIn(t),
+        t.noUsage ? `其中 ${t.noUsage} 轮上游一份 usage 都没报` : '')}
+      ${kpi('缓存命中率', cacheHit ? esc(cacheHit) : '<span class="uw-nil">算不出</span>',
+        cacheHit ? `分母 = 命中 ${tok(t.cr)} + 未命中 ${tok(t.miss)}(只含两边都报了的轮次)`
+                 : '上游没有同时报"命中"与"未命中",这个百分比算出来没有意义')}
+      ${kpi('思考占比', thinkShare ? esc(thinkShare) : '<span class="uw-nil">算不出</span>',
+        thinkShare ? `思考 ${tok(t.reasoning)} 是<b>输出</b> ${tok(t.out)} 的子集,不另外相加`
+                   : '没有报了思考 token 的轮次')}
+      ${kpi('估算费用', money(t.costUSD, u.unpriced && u.unpriced.length),
+        `${basisText}<br>价目快照 <b>${esc(p.snapshot || '?')}</b>`)}
+      ${kpi('耗时', t.rounds ? esc(ms(t.msP50)) : '—',
+        t.rounds ? `中位 ${ms(t.msP50)} · 均值 ${ms(t.msAvg)}` : '还没有轮次')}
+    </div>
+
+    <div class="gw-sec">
+      <h3>按天(本机日期)<em class="gw-tail">柱高 = 轮数</em></h3>
+      <div class="uw-chart">${chart(u.byDay || [])}</div>
+    </div>
+
+    <div class="gw-sec">
+      <h3>按模型 <em class="gw-tail">${(u.byModel || []).length} 个</em></h3>
+      <div class="uw-wrap">${table([
+        { t: '上游模型', f: r => esc(r.model) },
+        { t: '轮数', f: r => num0(r.rounds) },
+        { t: '输入/输出', f: cellIn },
+        { t: '缓存命中', f: r => tok(r.cr) },
+        { t: '思考', f: r => tok(r.reasoning) },
+        { t: '费用', f: r => money(r.costUSD, r.unpriced) },
+        { t: '未计价', f: r => r.unpriced ? `<span class="uw-atleast">${r.unpriced} 轮</span>` : '' },
+      ], u.byModel || [])}</div>
+    </div>
+
+    <div class="gw-sec">
+      <h3>按入口面 / 角色 <em class="gw-tail">哪格客户端在花你的钱</em></h3>
+      <div class="uw-wrap">${table([
+        { t: '面', f: r => esc(r.face) },
+        { t: '轮数', f: r => num0(r.rounds) },
+        { t: '输入/输出', f: cellIn },
+        { t: '费用', f: r => money(r.costUSD, r.unpriced) },
+      ], u.byFace || [])}</div>
+      <div class="hint">IDE 面那两条线(<code>krs</code>/<code>cps</code>)单独成行 —— 那个口没有凭据,
+        本机任何进程都能连,所以它花了多少是要单独看得见的一件事。</div>
+    </div>
+
+    <div class="gw-sec">
+      <h3>按思考档 <em class="gw-tail">${(u.byEffort || []).length} 档</em></h3>
+      <div class="uw-wrap">${table([
+        { t: '实际发出的档位', f: r => esc(r.th) },
+        { t: '轮数', f: r => num0(r.rounds) },
+        { t: '输出', f: r => tok(r.out) },
+        { t: '思考', f: r => tok(r.reasoning) },
+        { t: '费用', f: r => money(r.costUSD, r.unpriced) },
+      ], u.byEffort || [])}</div>
+      <div class="hint">记的是<b>实际发出去的</b>档位,不是配置值 —— 带工具又拿不回思维链时会被自动降级,
+        这一列记的就是降级后的结果。</div>
+    </div>
+
+    <div class="gw-sec">
+      <h3>五件要单独看的</h3>
+      <div class="gw-sniplabel">未计价的模型 <em class="gw-tail" id="uwUnN"></em></div>
+      <div class="uw-wrap" id="uwUnpriced"></div>
+      <div class="gw-sniplabel">上游没报用量的轮数 <em class="gw-tail" id="uwNoN"></em></div>
+      <div class="uw-wrap" id="uwNoUse"></div>
+      <div class="gw-sniplabel">发了档位却没回思考 token <em class="gw-tail" id="uwIgN"></em></div>
+      <div class="uw-wrap" id="uwIgnored"></div>
+      <div class="gw-sniplabel">撞了输出上限的轮数 <em class="gw-tail" id="uwTrN"></em></div>
+      <div class="uw-wrap" id="uwTrunc"></div>
+      <div class="gw-sniplabel">带降级说明的轮数 <em class="gw-tail" id="uwDgN"></em></div>
+      <div class="uw-wrap" id="uwDeg"></div>
+      <div class="hint" id="uwListsHint"></div>
+    </div>
+
+    <div class="gw-sec">
+      <h3>最近请求 <em class="gw-tail">由新到旧,点开看那一行完整 JSON</em></h3>
+      <div class="gw-tbl uw-recent" id="uwRecent"></div>
+    </div>
+
+    <div class="gw-sec">
+      <h3>账本目录</h3>
+      <div class="uw-wrap" id="uwFiles"></div>
+      <div class="gw-keyrow" style="margin-top:10px">
+        <button class="btn danger" id="uwPrune" data-act="prune" type="button">清理选中的月份</button>
+        <span class="gw-say" id="uwPruneMsg"></span>
+      </div>
+      <div class="hint">账本默认<b>永久保留</b>。清理是<b>按月</b>的、<b>不可逆</b> ——
+        勾一个自己确认不要的月份,它会先移进 <code>trash/</code>,30 天后才真删
+        (所以手滑勾错,还有 30 天可以自己去捡回来)。每一笔清理都会在<b>当月</b>账本里追加一行
+        <code>kind:prune</code>:三个月后有人发现某个月的账不见了,那一行是唯一的理由。</div>
+    </div>
+
+    <div class="gw-sec">
+      <!-- 反自欺:账本只证明"从我们手里过",不是"全部外发",也不能替代上游账单。 -->
+      <div class="hint">账本能证明的只有「<b>这些请求从这网关手里过了</b>」。
+        绕过网关的调用(别的客户端直连上游、别的机器、上游自己的控制台操作)<b>不在这里面</b>,
+        所以它<b>不能</b>替代上游账单,也<b>不能</b>证明"这台机器没有别的外发"。
+        ${p.source ? `价目来自 <a href="${esc(p.source)}" target="_blank" rel="noreferrer">官方定价页</a>,快照于 <b>${esc(p.snapshot || '?')}</b> —— 上游改价后这个数会静默过期。` : ''}</div>
+    </div>`;
+
+  const recent = u.recent || [];
+  $g('#uwRecent').innerHTML = recent.length ? recent.map(recentLine).join('')
+    : '<div class="empty">还没有记录。打几轮对话再回来看。</div>';
+
+  renderUsageLists(u);
+  renderFiles(u);
+  const pb = $g('#uwPrune');
+  if(pb) pb.disabled = busy;
+}
+
+function renderUsageLists(u){
+  const t = u.totals || {};
+  const n = (sel, v) => { const el = $g(sel); if(el) el.textContent = v; };
+
+  const un = u.unpriced || [];
+  n('#uwUnN', un.length ? un.length + ' 个模型' : '');
+  empty('#uwUnpriced', '没有:每一轮用到的模型都在价目表里。');
+  if(un.length){
+    $g('#uwUnpriced').innerHTML = table([
+      { t: '模型', f: r => esc(r.model) },
+      { t: '轮数', f: r => num0(r.rounds) },
+      { t: 'token(in+out)', f: r => num0(r.tokens) },
+    ], un) + '<div class="empty" style="padding:8px 14px">价目表里没有这几个模型,所以它们的钱<b>没被算进去</b> —— '
+      + '总额因此只是<b>下限</b>。要准确就等 prices.js 收进去(或自己去上游对账)。</div>';
+  }
+
+  n('#uwNoN', t.noUsage ? t.noUsage + ' 轮' : '');
+  empty('#uwNoUse', '没有:每一轮上游都报了用量。');
+  if(t.noUsage){
+    $g('#uwNoUse').innerHTML = '<div class="empty" style="padding:8px 14px">'
+      + `有 <b>${t.noUsage}</b> 轮上游一份 usage 都没给。这些轮次的 token 是「未知」而不是 0 —— `
+      + '面板上它们<b>不进</b>任何合计,所以合计永远偏小而不是凭空多出来。</div>';
+  }
+
+  const ig = u.ignored || [];
+  n('#uwIgN', ig.length ? ig.length + ' 档' : '');
+  empty('#uwIgnored', '没有。');
+  if(ig.length){
+    $g('#uwIgnored').innerHTML = table([
+      { t: '档位', f: r => esc(r.th) },
+      { t: '轮数', f: r => num0(r.rounds) },
+    ], ig) + '<div class="empty" style="padding:8px 14px">这些轮次<b>发了真档位、上游却一个思考 token 都没回</b> —— '
+      + '这本身就是「这个参数被上游忽略了」的证据(而不报错)。</div>';
+  }
+
+  const tr = u.truncated || [];
+  const short = tr.reduce((a, r) => a + (r.short || 0), 0);
+  n('#uwTrN', tr.length ? tr.reduce((a, r) => a + r.rounds, 0) + ' 轮' : '');
+  empty('#uwTrunc', '没有:没有一轮撞到输出上限。');
+  if(tr.length){
+    $g('#uwTrunc').innerHTML = table([
+      { t: '档位', f: r => esc(r.th) },
+      { t: '轮数', f: r => num0(r.rounds) },
+      { t: '没给够', f: r => r.short ? `<span class="uw-atleast">${num0(r.short)} 轮</span>` : '' },
+      { t: '请求的 max(最小)', f: r => tok(r.maxMin) },
+      { t: '实际输出(最大)', f: r => tok(r.outMax) },
+    ], tr) + '<div class="empty" style="padding:8px 14px">'
+      + (short
+        ? `其中 <b>${short}</b> 轮撞了上限、产出却<b>明显低于我们请求的那样多</b> —— 卡住它的不是我们要的那个数。`
+        : '撞上限本身不说明有问题:客户端要多少就可能得多少。看的是<b>没给够</b>那一列,它非零才说明上限是别人定的。')
+      + ' 首尾两列是成对的:「请求的 max」取这些轮里<b>最小</b>的那个、「实际输出」取<b>最大</b>的那个 —— '
+      + '连最小的请求都大于最大的产出,才叫"每一轮都没给到"。</div>';
+  }
+
+  const dg = u.degraded || [];
+  n('#uwDgN', dg.length ? dg.length + ' 种理由' : '');
+  empty('#uwDeg', '没有:没有一轮被降级。');
+  if(dg.length){
+    $g('#uwDeg').innerHTML = table([
+      { t: '理由', f: r => esc(r.note) },
+      { t: '轮数', f: r => num0(r.rounds) },
+      { t: '档位', f: r => esc(r.th || '—') },
+    ], dg);
+  }
+
+  $g('#uwListsHint').innerHTML = '这几张表回答的都是「<b>哪里没记全</b>」:'
+    + '空白 = 那一项没有发生,不是这一项没做。';
+}
+
+function renderFiles(u){
+  const f = u.files || {}, months = f.months || [];
+  const el = $g('#uwFiles');
+  const rows = months.map(m => `<label class="uw-pick">
+      <input type="checkbox" class="uw-month" value="${esc(m.month)}">
+      <b>${esc(m.month)}</b>
+      <span class="m">${(m.bytes / 1024).toFixed(1)} KB · ${m.rows} 行</span>
+    </label>`).join('');
+  const trash = (f.trash || []).length;
+  el.innerHTML = `<div style="padding:8px 12px">
+      <div class="uw-pick"><b>${esc(f.dir || '?')}</b></div>
+      ${months.length ? rows : '<div class="empty" style="padding:6px 0">还没有账本文件 —— 一次都还没记过账。</div>'}
+      <div class="uw-pick" style="margin-top:6px;color:var(--muted)">回收站 ${trash} 项 · 30 天后真删</div>
+      ${(f.unknown || []).length ? `<div class="uw-pick" style="color:var(--warn-fg)">这里还有 ${f.unknown.length} 个我不认识的东西:`
+        + `<code>${esc(f.unknown.join(' '))}</code> —— 既不删也不算账,原样留着。</div>` : ''}
+    </div>`;
+}
+
+$g('#uwReload').addEventListener('click', async () => {
+  if(busy) return;
+  setBusy(true);
+  say('#uwMsg', '读取中…');
+  try { await loadUsage(); say('#uwMsg', `已刷新 ✓ ${stamp()}`, 'ok'); }
+  catch(e) { say('#uwMsg', '读不到:' + String((e && e.message) || e), 'err'); }
+  finally { setBusy(false); }
+});
+$g('#uwBody').addEventListener('click', async e => {
+  const btn = e.target.closest('[data-act="prune"]');
+  if(!btn || busy) return;
+  const picked = [...document.querySelectorAll('.uw-month:checked')].map(i => i.value);
+  if(!picked.length){ say('#uwPruneMsg', '先勾一个月份', 'err'); return; }
+  if(!confirm(`把 ${picked.join('、')} 这 ${picked.length} 个月的账本移进回收站?\n\n`
+    + '账本删的是不可再生的历史,不能从网关这边还原(文件会留在 usage/trash/,30 天后真删)。')) return;
+  setBusy(true);
+  say('#uwPruneMsg', '清理中…');
+  let json = {};
+  try {
+    ({ json } = await gw('/usage/prune', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ months: picked }) }));
+  } catch(err) {
+    json = { error: String((err && err.message) || err) };
+  } finally { setBusy(false); }
+  if(json.ok){
+    const bits = [`移走 ${(json.moved || []).length} 个月`];
+    if((json.missing || []).length) bits.push(`没找到 ${json.missing.join('、')}`);
+    if((json.refused || []).length) bits.push(`被拒绝 ${json.refused.join('、')}(文件名不合法)`);
+    say('#uwPruneMsg', bits.join(' · ') + ` ✓ ${stamp()}`, 'ok');
+    toast(bits[0], 'ok');
+    await loadUsage();
+  } else {
+    say('#uwPruneMsg', '清理失败:' + (json.error || '未知错误'), 'err');
+    toast(json.error || '清理失败', 'err');
+  }
+});
+
+PAGE.offline = () => { loadUsage().catch(() => {}); };
+PAGE.afterBoot = () => loadUsage();
+boot();
+</script>
+</body>
+</html>

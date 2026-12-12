@@ -1,0 +1,1180 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentAPI · 网关</title>
+__BASE__
+</head>
+<body>
+<div class="app">
+  <aside id="side" class="sidebar"></aside>
+__SHARED:agentapi-shell__
+
+    <div class="gw-page" id="tabGw">
+      <div class="gw-metrics" aria-label="网关概览">
+        <div class="gw-metric">
+          <div class="gw-metric-k">网关</div>
+          <div class="gw-metric-v" id="gwMState">—</div>
+          <div class="gw-metric-s" id="gwMStateSub">正在读取…</div>
+        </div>
+        <div class="gw-metric">
+          <div class="gw-metric-k">当前上游</div>
+          <div class="gw-metric-v" id="gwMUpstream">—</div>
+          <div class="gw-metric-s" id="gwMUpstreamSub">—</div>
+        </div>
+        <div class="gw-metric">
+          <div class="gw-metric-k">钥匙</div>
+          <div class="gw-metric-v" id="gwMKeys">—</div>
+          <div class="gw-metric-s" id="gwMKeysSub">—</div>
+        </div>
+      </div>
+
+      <div class="gw-grid" id="gwRight">
+        <section class="gw-card gw-col-12">
+          <div class="gw-card-head">
+            <h2>上游</h2>
+            <span class="gw-card-note" id="gwUp">—</span>
+          </div>
+          <div class="gw-card-body">
+            <div id="upList" class="gw-provider-list"></div>
+            <button class="gw-add-row" id="upAdd" type="button">＋ 添加上游</button>
+            
+          </div>
+        </section>
+
+        <section class="gw-card gw-col-12">
+          <div class="gw-card-head">
+            <h2>接进客户端</h2>
+            
+          </div>
+          <div class="gw-card-body">
+            <div class="gw-client-tabs" role="tablist" aria-label="客户端">
+              <button class="gw-client-tab on" type="button" data-client-tab="claude" role="tab" aria-selected="true">Claude Code</button>
+              <button class="gw-client-tab" type="button" data-client-tab="codex" role="tab" aria-selected="false">Codex CLI</button>
+              <button class="gw-client-tab" type="button" data-client-tab="kiro" role="tab" aria-selected="false">Kiro</button>
+            </div>
+
+            <div class="gw-client-pane" data-client-pane="claude">
+              <div class="gw-client-head">
+                <span>Claude Code</span>
+                              </div>
+              <pre class="gw-snippet" id="gwSnippetClaude">···</pre>
+              <details class="gw-more">
+                <summary>说明</summary>
+                <p>模型名写 Claude Code 认得的（如 <code>claude-sonnet-5</code>），真模型由上面的「上游模型」决定。想回官方，把这四个环境变量删掉即可。</p>
+              </details>
+            </div>
+
+            <div class="gw-client-pane" data-client-pane="codex" hidden>
+              <div class="gw-client-head">
+                <span>Codex CLI</span>
+                              </div>
+              <pre class="gw-snippet" id="gwSnippetCodex">···</pre>
+              <details class="gw-more">
+                <summary>说明</summary>
+                <p>写进 <code>~/.codex/config.toml</code>，再把 <code>AGENTAPI_TOKEN</code> 导出到环境里。模型名可以随便写，codex 的 fallback 提示不影响使用。</p>
+              </details>
+            </div>
+
+            <div class="gw-client-pane" data-client-pane="kiro" hidden>
+              <div class="gw-client-head">
+                <span>Kiro（编辑器 / CLI）</span>
+                              </div>
+              <pre class="gw-snippet" id="gwSnippetKiro"># 起一个走网关的 Kiro 会话（在仓库根目录）
+node gateway/kiro/run.js
+
+# 只做前置检查与自检，不起 Kiro
+node gateway/kiro/run.js --check</pre>
+              <details class="gw-more">
+                <summary>说明</summary>
+                <p>上面的按钮会在这个页面的终端里起 Kiro。它走 <code>run.js</code> 启动器，负责装改写、取桥票、自检；不要直接敲 <code>kiro-cli chat</code>。想在自己的终端里跑，复制上面的命令，先在仓库根目录下。</p>
+              </details>
+            </div>
+          </div>
+        </section>
+
+        <details class="gw-card gw-col-12 gw-advanced" id="gwAdvanced">
+          <summary>
+            <span>高级</span>
+            <em class="gw-card-note">自动切换 · 历史 · Kiro · 日志</em>
+            <span class="gw-fold-tip">展开 / 收起</span>
+          </summary>
+          <div class="gw-advanced-body">
+            <div class="gw-adv-sec">
+              <div class="gw-subhead"><span>自动切换</span><em class="gw-card-note" id="foState">—</em></div>
+              <div class="gw-row-actions">
+                <button class="btn" id="foToggle" type="button">—</button>
+                <span class="gw-say" id="foMsg"></span>
+              </div>
+              <p class="hint">只在上游返回 401 / 403 / 429，或连不上、超时时切；400 这类参数错不切。一次请求最多跳两跳，同一目标 60 秒内不重复试。</p>
+            </div>
+
+            <div class="gw-adv-sec">
+              <div class="gw-subhead"><span>切换历史</span><em class="gw-card-note" id="hsN"></em></div>
+              <div class="gw-tbl" id="hsList"><div class="empty">正在读取…</div></div>
+              <p class="hint">最近 20 次可回滚；回滚写回那次之前的配置，并再记一条。</p>
+            </div>
+
+            <details class="gw-adv-sec gw-fold" id="gwKiroSec">
+              <summary>
+                <span>Kiro 外发闸</span>
+                <em class="gw-card-note" id="kwState">—</em>
+                <span class="gw-fold-tip">展开 / 收起</span>
+              </summary>
+              <div class="gw-fold-body">
+                <div class="gw-path" id="kwPath">正在读取…</div>
+                <div class="gw-row-actions">
+                  <button class="btn" id="kwToggle" type="button">—</button>
+                  <span class="gw-say" id="kwMsg"></span>
+                </div>
+
+                <div class="gw-subhead"><span>自检</span><span>在终端里跑</span></div>
+                <pre class="gw-snippet" id="gwSnippetKiroCheck">node gateway/kiro/run.js --check</pre>
+                <div class="gw-subhead"><span>IDE 面</span><em class="gw-card-note" id="kwIde">…</em></div>
+
+                <div class="gw-subhead"><span>已拦下</span><em class="gw-card-note" id="kwEgN"></em></div>
+                <div class="gw-tbl" id="kwEgress"><div class="empty">正在读取…</div></div>
+
+                <div class="gw-subhead"><span>未识别</span><em class="gw-card-note" id="kwUnN"></em></div>
+                <div class="gw-tbl" id="kwUnmatched"><div class="empty">正在读取…</div></div>
+                <div class="gw-file" id="kwFiles"></div>
+
+                <div class="gw-row-actions">
+                  <button class="btn" id="kwTrace" type="button">⟳ 刷新留痕</button>
+                  <span class="gw-say" id="kwTraceMsg"></span>
+                </div>
+
+                <details class="gw-more">
+                  <summary>怎么读这两张表</summary>
+                  <p><b>两种情况都拦下</b>：开关只改「转发还是丢弃」，不改「拦不拦」。<code>forward</code> = 拦下后原样转发给 AWS（只有这一档真的出去了）；<code>discard</code> = 本地丢弃；<code>local</code> = 本地应答。未识别里的 <code>MISS</code> 是漏拦，单独标红；<code>HIT</code> 是拦下，<code>PASS</code> 是故意放行，<code>OTHER</code> 不是 Kiro 域名。留痕只覆盖 Node 层看得见的请求，不能证明整台机器没有别的外发。</p>
+                </details>
+              </div>
+            </details>
+
+            <details class="gw-adv-sec gw-fold" id="gwLogSec">
+              <summary>
+                <span>网关日志</span>
+                <em class="gw-card-note" id="gwLogN"></em>
+                <span class="gw-fold-tip">展开 / 收起</span>
+              </summary>
+              <div class="gw-fold-body">
+                <pre class="gw-log" id="gwLog">(未启动)</pre>
+              </div>
+            </details>
+          </div>
+        </details>
+      </div>
+
+      <dialog id="upEditor" class="gw-dialog">
+        <div class="gw-dialog-head">
+          <h2 id="upEditorTitle">编辑上游</h2>
+          <button class="gw-x" id="upEditorClose" type="button" aria-label="关闭">×</button>
+        </div>
+        <div class="gw-dialog-body">
+          <div class="gw-form-grid">
+            <div class="gwf">
+              <label for="fName">名称</label>
+              <input id="fName" placeholder="给这套上游起个名字" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="gwf">
+              <label for="fPreset">供应商</label>
+              <select id="fPreset"></select>
+            </div>
+          </div>
+
+          <div class="gw-key-block">
+            <div class="gw-subhead"><span>API 钥匙</span><span id="edKeyHint">—</span></div>
+            <div id="keyList" class="up-list"></div>
+            <div class="gw-keyrow gw-key-add">
+              <input id="keyLabel" placeholder="名字（可选）" autocomplete="off" spellcheck="false">
+              <input type="password" id="keySecret" placeholder="密钥" autocomplete="new-password">
+              <button class="btn" id="keyAdd" type="button">添加</button>
+            </div>
+            <span class="gw-say" id="keyMsg"></span>
+            <p class="hint" id="edKeyNote">同一套上游可以有多把钥匙。失败切换时先换同套里没失效的下一把，再换下一套上游。密钥只进 macOS 钥匙串，不落盘、不回显、没有读取入口。</p>
+          </div>
+
+          <div class="gw-model-block">
+            <div class="gw-subhead">
+              <span>模型目录</span>
+              <span class="gw-model-acts">
+                <button class="gw-link" id="modelRestore" type="button">恢复默认模型</button>
+                <button class="gw-link" id="modelFetch" type="button">获取可用模型</button>
+              </span>
+            </div>
+            <div id="modelList" class="up-list"></div>
+            <button class="gw-add-row" id="modelAdd" type="button">＋ 添加模型</button>
+            <span class="gw-say" id="modelMsg"></span>
+            <p class="hint" id="modelNote"></p>
+          </div>
+
+          <details class="gw-more gw-custom">
+            <summary>自定义设置</summary>
+            <div class="gw-form-grid">
+              <div class="gwf">
+                <label for="fApiType">接口类型</label>
+                <select id="fApiType">
+                  <option value="openai">openai 兼容</option>
+                  <option value="anthropic">anthropic 原生</option>
+                </select>
+                <span class="gw-say" id="fType"></span>
+              </div>
+              <div class="gwf gwf-wide">
+                <label for="fUrl">接口地址</label>
+                <input id="fUrl" placeholder="https://api.deepseek.com/v1" autocomplete="off" spellcheck="false">
+              </div>
+              <div class="gwf">
+                <label for="fModel">上游模型</label>
+                <input id="fModel" placeholder="deepseek-v4-flash" autocomplete="off" spellcheck="false">
+              </div>
+              <div class="gwf">
+                <label for="fReason">深度思考</label>
+                <select id="fReason"></select>
+                <div class="hint" id="fReasonHint"></div>
+              </div>
+            </div>
+            <p class="hint">预设会填好地址与模型，之后仍可手改。地址写到 <code>/v1</code> 这一级；客户端要什么模型名都行，网关统一换成这里的上游模型。</p>
+          </details>
+        </div>
+        <div class="gw-dialog-foot">
+          <button class="btn" id="upCancel" type="button">取消</button>
+          <button class="btn" id="fReset" type="button">重载</button>
+          <button class="btn primary" id="fSave" type="button">保存</button>
+          <span class="gw-say" id="fMsg"></span>
+        </div>
+      </dialog>
+
+      <dialog id="modelPicker" class="gw-dialog gw-dialog-sm">
+        <div class="gw-dialog-head">
+          <h2>选择要添加的模型</h2>
+          <button class="gw-x" id="modelPickerClose" type="button" aria-label="关闭">×</button>
+        </div>
+        <div class="gw-dialog-body">
+          <p class="hint" style="margin-top:0">以下是模型提供商的可用模型，勾选要添加的模型。</p>
+          <div class="gw-model-search-row">
+            <input id="modelSearch" placeholder="搜索模型" autocomplete="off" spellcheck="false">
+            <button class="btn" id="modelClear" type="button">取消全选</button>
+          </div>
+          <div id="modelOptions" class="gw-model-options"><div class="empty">正在获取…</div></div>
+          <span class="gw-say" id="modelPickerMsg"></span>
+        </div>
+        <div class="gw-dialog-foot">
+          <button class="btn" id="modelPickerCancel" type="button">取消</button>
+          <button class="btn primary" id="modelPickerAdd" type="button">添加所选</button>
+        </div>
+      </dialog>
+    </div>
+  </main>
+</div>
+
+<style>
+__SHARED:agentapi-shell-style__
+
+  .gwf{display:flex;flex-direction:column;gap:6px;padding:12px 16px;border-bottom:1px solid var(--line)}
+  .gwf label{font-size:var(--fs-micro);font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--secondary)}
+  .gwf input,.gwf select{width:100%;padding:7px 12px;border:1px solid var(--line-strong);border-radius:var(--r-md);
+    background:var(--bg);color:var(--ink);font-size:var(--fs-small);font-family:var(--font-mono);outline:none}
+  .gwf input:focus,.gwf select:focus{border-color:var(--accent)}
+  .gw-keyline{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .gw-snip{margin-bottom:14px}
+  .gw-snippet{font-size:var(--fs-tiny);white-space:pre-wrap;word-break:break-all;cursor:pointer;
+    border:1px solid var(--line);border-radius:var(--r-md);padding:8px 10px;background:var(--bg);margin:0 0 6px}
+  .gw-snippet:hover{border-color:var(--accent)}
+  .gw-log{max-height:300px;overflow:auto;font:11px/1.7 var(--font-mono);white-space:pre-wrap;word-break:break-all;
+    background:var(--bg);color:var(--body);border:1px solid var(--line);border-radius:var(--r-md);padding:10px 14px;margin:0}
+  .gw-path{font-size:var(--fs-small);color:var(--body);line-height:1.7;margin:0 0 6px}
+  .gw-path b{color:var(--ink);font-weight:700}
+  .gw-tr{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;padding:6px 12px;border-bottom:1px solid var(--line);
+    font-family:var(--font-mono);font-size:11px;color:var(--body);white-space:normal;word-break:break-all}
+  .gw-tr:last-child{border-bottom:0}
+  .gw-tr code{font-family:inherit;color:var(--ink)}
+  .gw-tr .m{color:var(--muted)}
+  .gw-tr .fwd{background:var(--warn-bg);color:var(--warn-fg);border:1px solid var(--warn-bd);
+    border-radius:var(--r-sm);padding:1px 6px;font-weight:700}
+  .gw-tr .neu{background:var(--bg-subtle);color:var(--secondary);border:1px solid var(--line);
+    border-radius:var(--r-sm);padding:1px 6px;font-weight:700}
+  .gw-line{font:11px/1.7 var(--font-mono);padding:2px 12px;color:var(--muted);white-space:pre-wrap;word-break:break-all}
+  .gw-line.miss{background:var(--fail-bg);color:var(--fail-fg);font-weight:700;
+    border-left:3px solid var(--fail-fg);padding-left:9px}
+  .gw-line.miss .tagnote{background:var(--fail-fg);color:var(--panel);border-radius:var(--r-sm);padding:0 5px}
+  .gw-file{font-family:var(--font-mono);font-size:var(--fs-micro);color:var(--muted);
+    line-height:1.8;word-break:break-all;margin:0 0 6px}
+  .gw-file code{font-family:inherit;color:var(--secondary)}
+  #gwKiroSec .gw-sniplabel{margin:14px 0 6px}
+
+  #gwRight.dim .gw-sec{opacity:.45;pointer-events:none}
+
+  .up-list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden}
+  .up-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 10px;border-bottom:1px solid var(--line);
+    font-size:var(--fs-tiny);cursor:pointer}
+  .up-row:last-child{border-bottom:0}
+  .up-row.on{background:var(--bg-subtle)}
+  .up-row .nm{font-weight:700;color:var(--ink)}
+  .up-row .meta{color:var(--muted);font-family:var(--font-mono)}
+  .up-row .cur{margin-left:auto}
+
+  .gw-page{flex:1 1 auto;min-height:0;overflow:auto;padding:0 0 12px;display:flex;flex-direction:column;gap:14px}
+  .gw-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .gw-metric{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);
+    padding:14px 16px;min-width:0}
+  .gw-metric-k{font-size:var(--fs-micro);color:var(--muted);letter-spacing:.04em}
+  .gw-metric-v{font:600 var(--fs-h3)/1.3 var(--font-sans);color:var(--ink);margin-top:6px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .gw-metric-s{font-size:var(--fs-micro);color:var(--secondary);margin-top:4px;line-height:1.5;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .gw-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}
+  .gw-card{grid-column:span 12;min-width:0;background:var(--panel);border:1px solid var(--line);
+    border-radius:var(--r-lg);overflow:hidden}
+  .gw-col-7{grid-column:span 7}
+  .gw-col-5{grid-column:span 5}
+  .gw-card-head{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--line)}
+  .gw-card-head h2{font-size:var(--fs-small);font-weight:700;color:var(--ink);margin:0}
+  .gw-card-note{font-size:var(--fs-micro);color:var(--muted);font-family:var(--font-mono);margin-left:auto;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%}
+  .gw-card-body{padding:14px 16px}
+  .gw-subhead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;
+    font-size:var(--fs-micro);color:var(--secondary);margin:0 0 8px}
+  .gw-subhead b{color:var(--ink)}
+  .gw-row-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .gw-card-body .hint{font-size:var(--fs-micro);color:var(--muted);line-height:1.7;margin:8px 0 0}
+
+  .gw-card .gwf{display:flex;flex-direction:column;gap:6px;padding:0;border:0;min-width:0}
+  .gw-card .gwf label{font-size:var(--fs-micro);font-weight:600;letter-spacing:0;text-transform:none;
+    color:var(--secondary)}
+  .gw-card .gwf input,.gw-card .gwf select{width:100%;padding:8px 11px;border:1px solid var(--line-strong);
+    border-radius:var(--r-md);background:var(--bg);color:var(--ink);font-size:var(--fs-small);
+    font-family:var(--font-mono);outline:none}
+  .gw-card .gwf input:focus,.gw-card .gwf select:focus{border-color:var(--accent)}
+  .gw-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
+  .gwf-wide{grid-column:1/-1}
+
+  .gw-more{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+  .gw-more summary{cursor:pointer;font-size:var(--fs-micro);color:var(--muted);list-style:none}
+  .gw-more summary::-webkit-details-marker{display:none}
+  .gw-more summary:hover{color:var(--ink)}
+  .gw-more p{font-size:var(--fs-micro);color:var(--muted);line-height:1.75;margin:8px 0 0}
+
+  .gw-client-tabs{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 12px}
+  .gw-client-tab{border:1px solid transparent;background:none;color:var(--muted);cursor:pointer;
+    padding:6px 12px;border-radius:var(--r-md);font:600 var(--fs-micro)/1 var(--font-sans)}
+  .gw-client-tab:hover{color:var(--ink)}
+  .gw-client-tab.on{color:var(--ink);background:var(--bg-subtle);border-color:var(--line)}
+  .gw-client-head{display:flex;align-items:center;gap:10px;margin:0 0 8px}
+  .gw-client-head span{font-size:var(--fs-small);font-weight:600;color:var(--ink)}
+  .gw-client-head .btn{margin-left:auto}
+  .gw-client-pane .gw-snippet{margin-bottom:0}
+
+  .gw-fold>summary{display:flex;align-items:center;gap:10px;padding:13px 16px;cursor:pointer;
+    font-size:var(--fs-small);font-weight:700;color:var(--ink);list-style:none}
+  .gw-fold>summary::-webkit-details-marker{display:none}
+  .gw-fold>summary:hover{background:var(--bg-subtle)}
+  .gw-fold>summary .gw-card-note{margin-left:auto;font-weight:400}
+  .gw-fold-tip{font-size:var(--fs-micro);color:var(--muted);font-weight:400}
+  .gw-fold[open]>summary{border-bottom:1px solid var(--line)}
+  .gw-fold-body{padding:14px 16px}
+  .gw-fold-body .gw-snippet{margin-bottom:6px}
+
+  #gwRight.dim, #tabGw.dim{opacity:.45;pointer-events:none}
+
+  @media (max-width:900px){
+    .gw-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .gw-col-7,.gw-col-5{grid-column:span 12}
+  }
+  @media (max-width:560px){
+    .gw-page{padding:0 0 8px}
+    .gw-metrics{grid-template-columns:1fr}
+    .gw-form-grid{grid-template-columns:1fr}
+    .gw-card-head{padding:12px 13px}
+    .gw-card-body,.gw-fold-body{padding:12px 13px}
+  }
+
+  .gw-add{margin-left:8px;flex:none;padding:5px 10px;font-size:var(--fs-micro)}
+  .gw-up-row .gw-up-keys{margin-left:auto;font-size:var(--fs-micro);color:var(--muted)}
+  .gw-up-edit{flex:none;padding:2px 8px;font-size:var(--fs-micro);opacity:.75}
+  .gw-up-row:hover{background:var(--bg-subtle)}
+  .gw-up-row:hover .gw-up-edit{opacity:1}
+  .gw-key-acts{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .gw-key-add{margin-top:10px}
+  .gw-key-add input{min-width:0}
+  .gw-keyrow input#keyLabel{flex:0 1 110px}
+  .gw-keyrow input#keySecret{flex:1 1 140px}
+
+  .gw-dialog{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--panel);
+    color:var(--ink);padding:0;width:min(640px,calc(100vw - 32px));max-height:calc(100vh - 40px);overflow:auto}
+  .gw-dialog::backdrop{background:rgba(0,0,0,.36)}
+  .gw-dialog-head{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+  .gw-dialog-head h2{font-size:var(--fs-small);font-weight:700;margin:0}
+  .gw-x{margin-left:auto;border:0;background:none;color:var(--muted);font-size:20px;line-height:1;
+    cursor:pointer;padding:2px 6px;border-radius:var(--r-sm)}
+  .gw-x:hover{color:var(--ink);background:var(--bg-subtle)}
+  .gw-dialog-body{padding:16px}
+  .gw-dialog-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 16px;
+    border-top:1px solid var(--line)}
+  .gw-dialog-foot .gw-say{margin-left:auto}
+  @media (max-width:560px){
+    .gw-dialog{width:calc(100vw - 20px)}
+    .gw-dialog-body{padding:13px}
+    .gw-dialog-foot{padding:10px 13px}
+  }
+
+  .gw-dialog .gwf{display:flex;flex-direction:column;gap:6px;padding:0;border:0;min-width:0}
+  .gw-dialog .gwf label{font-size:var(--fs-micro);font-weight:600;letter-spacing:0;text-transform:none;
+    color:var(--secondary)}
+  .gw-dialog .gwf input,.gw-dialog .gwf select{width:100%;padding:8px 11px;border:1px solid var(--line-strong);
+    border-radius:var(--r-md);background:var(--bg);color:var(--ink);font-size:var(--fs-small);
+    font-family:var(--font-mono);outline:none}
+  .gw-dialog .gwf input:focus,.gw-dialog .gwf select:focus{border-color:var(--accent)}
+  @media (max-width:760px){ .gw-keyrow input{flex:1 1 auto;width:100%} }
+
+  .gw-provider-list{display:flex;flex-direction:column;gap:8px}
+  .gw-provider-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--line);
+    border-radius:var(--r-md);cursor:pointer;min-width:0}
+  .gw-provider-row:hover{background:var(--bg-subtle)}
+  .gw-provider-row.on{border-color:var(--line-strong);background:var(--bg-subtle)}
+  .gw-provider-main{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1 1 auto}
+  .gw-provider-name{font-size:var(--fs-small);font-weight:700;color:var(--ink);display:flex;align-items:center;gap:8px;min-width:0}
+  .gw-provider-name span{font-weight:400;font-size:var(--fs-micro);color:var(--muted)}
+  .gw-provider-sub{font-size:var(--fs-micro);color:var(--muted);font-family:var(--font-mono);white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .gw-provider-dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+  .gw-provider-dot.on{background:var(--pass-fg)}
+  .gw-provider-actions{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .gw-add-row{width:100%;margin-top:10px;padding:12px 14px;border:1px dashed var(--line-strong);
+    border-radius:var(--r-md);background:none;color:var(--secondary);cursor:pointer;
+    font:600 var(--fs-small)/1.2 var(--font-sans);text-align:center}
+  .gw-add-row:hover{color:var(--ink);border-color:var(--ink);background:var(--bg-subtle)}
+  .gw-key-block{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+  .gw-dialog .gw-custom{margin-top:14px}
+  .gw-dialog .gw-custom summary{font-weight:600;color:var(--secondary)}
+  .gw-dialog .gw-custom summary:hover{color:var(--ink)}
+
+  .gw-model-block{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+  .gw-model-acts{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .gw-link{border:0;background:none;padding:0;color:var(--secondary);cursor:pointer;
+    font-size:var(--fs-micro);text-decoration:underline;text-underline-offset:2px}
+  .gw-link:hover{color:var(--ink)}
+  .gw-link:disabled{color:var(--muted);cursor:default;text-decoration:none}
+  .gw-model-search-row{display:flex;align-items:center;gap:8px;margin:10px 0}
+  .gw-model-search-row input{flex:1 1 auto;min-width:0;padding:8px 11px;border:1px solid var(--line-strong);
+    border-radius:var(--r-md);background:var(--bg);color:var(--ink);font-size:var(--fs-small);font-family:var(--font-mono)}
+  .gw-model-options{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:var(--r-md);
+    background:var(--bg)}
+  .gw-model-opt{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);
+    font:var(--fs-micro)/1.4 var(--font-mono);color:var(--body)}
+  .gw-model-opt:last-child{border-bottom:0}
+  .gw-model-opt input{margin:0;flex:none}
+  .gw-model-opt span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .gw-dialog-sm{width:min(460px,calc(100vw - 32px))}
+  @media (max-width:560px){ .gw-dialog-sm{width:calc(100vw - 20px)} }
+
+  #gwStrip{display:none}
+  .eyebrow{display:none}
+  .build{display:none}
+  .gw-advanced>summary{display:flex;align-items:center;gap:10px;padding:13px 16px;cursor:pointer;
+    list-style:none;font-size:var(--fs-small);font-weight:700;color:var(--ink)}
+  .gw-advanced>summary::-webkit-details-marker{display:none}
+  .gw-advanced>summary:hover{background:var(--bg-subtle)}
+  .gw-advanced>summary .gw-card-note{margin-left:auto;font-weight:400}
+  .gw-advanced[open]>summary{border-bottom:1px solid var(--line)}
+  .gw-advanced-body{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:14px 16px}
+  .gw-adv-sec{min-width:0;background:var(--bg-subtle);border:1px solid var(--line);
+    border-radius:var(--r-md);padding:12px 14px}
+  .gw-adv-sec.gw-fold{padding:0;background:var(--bg-subtle)}
+  .gw-adv-sec .gw-subhead{margin-bottom:8px}
+  .gw-adv-sec .hint{margin-top:8px}
+  #gwKiroSec,#gwLogSec{grid-column:1/-1}
+  @media (max-width:900px){ .gw-advanced-body{grid-template-columns:1fr} }
+</style>
+
+<script>
+__SHARED:agentapi-shell-script__
+
+function fillPresets(){
+  const sel = $g('#fPreset');
+  sel.innerHTML = Object.entries(GW.presets)
+    .map(([k, v]) => `<option value="${esc(k)}">${esc(v.label)}</option>`).join('');
+}
+function fillForm(){
+  const u = formUp || {};
+  $g('#fName').value = u.name || '';
+  const preset = u.preset && GW.presets[u.preset] ? u.preset : 'custom';
+  if(GW.presets[preset]) $g('#fPreset').value = preset;
+  $g('#fApiType').value = u.apiType || 'openai';
+  $g('#fUrl').value = u.baseUrl || '';
+  $g('#fModel').value = u.model || '';
+  fillReason();
+  checkType();
+}
+function applyPreset(){
+  const p = GW.presets[$g('#fPreset').value];
+  if(!p) return;
+  $g('#fApiType').value = p.apiType || 'openai';
+  $g('#fUrl').value = p.baseUrl || '';
+  $g('#fModel').value = p.model || '';
+  checkType();
+}
+function reasonOptions(){
+  const r = GW.cfg && GW.cfg.reasoning;
+  const known = r && Array.isArray(r.options) && r.options.length;
+  return { opts: known ? r.options : ((GW.levels && GW.levels.values) || []),
+           labels: (GW.levels && GW.levels.labels) || {} };
+}
+function fillReason(){
+  const sel = $g('#fReason');
+  if(!sel) return;
+  const { opts, labels } = reasonOptions();
+  const cur = (formUp && formUp.reasoning)
+    || (GW.levels && GW.levels.default) || 'auto';
+  sel.innerHTML = opts.length
+    ? opts.map(v => `<option value="${esc(v)}">${esc(labels[v] || v)}</option>`).join('')
+    : '<option value="">(读不到可选项)</option>';
+  if(opts.includes(cur)) sel.value = cur;
+  sel.disabled = !opts.length;
+  renderReason();
+}
+function renderReason(){
+  const r = (GW.cfg && GW.cfg.reasoning) || null;
+  const sel = $g('#fReason');
+  const hint = $g('#fReasonHint');
+  if(!hint) return;
+  if(!r){
+    hint.textContent = '读不到当前配置(网关没起,或控制面没应答)。'
+      + '选 auto 就是不插手,与引入这个开关之前完全一样。';
+    return;
+  }
+  const formType = $g('#fApiType') ? $g('#fApiType').value : null;
+  const savedType = (formUp && formUp.apiType) || null;
+  const dirty = !!formType && !!savedType && formType !== savedType;
+  const applies = formType ? formType === 'openai' : r.applies;
+
+  const bits = [];
+  if(!applies){
+    bits.push('上游走 <code>anthropic</code> 原生协议,<b>这个开关不适用</b> —— '
+      + '那一套 thinking 语义由客户端自己带,网关不掺和。它只管 <code>openai</code> 兼容出口。');
+  } else {
+    bits.push(sel && sel.value === 'auto'
+      ? 'auto = <b>一个思考字段都不发</b>,与引入这个开关之前逐字节相同。'
+        + '注意它<b>不等于关</b>:上游自己的默认照旧生效(DeepSeek 今天是<b>开 + high</b>)。'
+      : '发给上游的是 <code>thinking</code> + 顶层平铺的 <code>reasoning_effort</code>(官方文档的三档;'
+        + '别家那套 <code>budget_tokens</code> 会被静默忽略,所以不产生它)。');
+    const isActive = formUp && formUp.id && GW.cfg && formUp.id === GW.cfg.activeUpstreamId;
+    if(isActive && r.verified === false){
+      bits.push('<b>该厂家的思考参数未经验证</b>(预设 <code>' + esc(formUp.preset || '-') + '</code> 没被实测过):'
+        + '照发,但账本每一轮都会记一句;上游要是认,就当没有这回事。');
+    }
+    bits.push('带工具的请求里,<b>只有 anthropic 入口面</b>能把思维链交回客户端;'
+      + '其余三面会自动降到「关」并记一笔理由(不降就会 400)。不带工具时四格面都有效。');
+    bits.push('思考档下 <code>temperature</code> 与两个 penalty 会被上游<b>静默忽略</b>(官方文档,不报错)。');
+  }
+  if(dirty) bits.unshift('<b>表单已改还没保存</b>,下面按你正选的那一格说,保存后才生效。');
+  hint.innerHTML = bits.join(' ');
+}
+function checkType(){
+  const t = $g('#fApiType').value;
+  const known = GW.apiTypes;
+  const bad = known && known.length && !known.includes(t);
+  say('#fType', bad ? `网关没有 ${t} 这种出口` : '', bad ? 'err' : '');
+  renderReason();          // 「这个开关在你这格生不生效」跟着接口类型走,见 renderReason
+}
+
+function renderSnippet(){
+  const tok = GW.token || '<本机口令>';
+  $g('#gwSnippetClaude').textContent =
+    `ANTHROPIC_BASE_URL=${GW.base} \\\n` +
+    `ANTHROPIC_AUTH_TOKEN=${tok} \\\n` +
+    `ANTHROPIC_MODEL=claude-sonnet-5 \\\n` +
+    `ANTHROPIC_SMALL_FAST_MODEL=claude-haiku-4-5 \\\n` +
+    `claude\n\n` +
+    `# 常驻写法(写进 shell 配置)\n` +
+    `export ANTHROPIC_BASE_URL=${GW.base}\n` +
+    `export ANTHROPIC_AUTH_TOKEN=${tok}\n` +
+    `export ANTHROPIC_MODEL=claude-sonnet-5\n` +
+    `export ANTHROPIC_SMALL_FAST_MODEL=claude-haiku-4-5`;
+
+  $g('#gwSnippetCodex').textContent =
+    `# ~/.codex/config.toml\n` +
+    `model = "claude-sonnet-5"\n` +
+    `model_provider = "agentapi"\n\n` +
+    `[model_providers.agentapi]\n` +
+    `name = "agentapi"\n` +
+    `base_url = "${GW.base}/v1"\n` +
+    `wire_api = "responses"\n` +
+    `env_key = "AGENTAPI_TOKEN"\n\n` +
+    `# 环境里(写进 shell 配置就能常驻)\n` +
+    `export AGENTAPI_TOKEN=${tok}`;
+}
+async function loadLog(){
+  if(!GW.svc || !GW.svc.running){ $g('#gwLog').textContent = '(未启动)'; $g('#gwLogN').textContent = ''; return; }
+  const { json } = await gw('/log?tail=200');
+  const lines = json.lines || [];
+  $g('#gwLogN').textContent = lines.length ? `${lines.length} 行` : '';
+  $g('#gwLog').textContent = lines.length ? lines.join('\n') : '(还没有日志)';
+  $g('#gwLog').scrollTop = $g('#gwLog').scrollHeight;
+}
+
+
+const KW_ACT = { forward: 'fwd', discard: 'neu', local: 'neu' };
+
+function kwRow(e){
+  if(e == null || typeof e !== 'object')
+    return `<div class="gw-tr"><span class="m">读不动的一行(原样):</span><code>${esc(String(e))}</code></div>`;
+  if(e.raw !== undefined)
+    return `<div class="gw-tr"><span class="m">读不动的一行(原样):</span><code>${esc(String(e.raw))}</code></div>`;
+  const bits = [`<span class="${KW_ACT[e.act] || 'neu'}">${esc(e.act || '?')}</span>`];
+  bits.push(`<code>${esc(e.method || '?')}</code>`,
+            `<code>${esc(e.host || '?')}</code>`,
+            `<code>${esc(e.path || '/')}</code>`);
+  if(e.target) bits.push(`<span class="m">target</span> <code>${esc(e.target)}</code>`);
+  if(e.tool)   bits.push(`<span class="m">tool</span> <code>${esc(e.tool)}</code>`);
+  if(e.q !== undefined && e.q !== null && e.q !== '')
+    bits.push(`<span class="m">搜索词</span> <code>${esc(String(e.q))}</code>`
+      + (e.qk ? `<span class="m">(照键 ${esc(String(e.qk))} 取的)</span>` : ''));
+  else if(e.qk)
+    bits.push(`<span class="m">搜索词:键 <code>${esc(String(e.qk))}</code> 认得,值没取到</span>`);
+  else if(e.qkeys && e.qkeys.length)
+    bits.push(`<span class="m">形状不认识,只记了键名</span> <code>${esc([].concat(e.qkeys).join(', '))}</code>`);
+  if(e.st !== undefined && e.st !== null) bits.push(`<span class="m">返回</span> <code>${esc(String(e.st))}</code>`);
+  if(e.err) bits.push(`<span class="m">错误</span> <code>${esc(String(e.err))}</code>`);
+  if(e.rid) bits.push(`<span class="m">rid ${esc(String(e.rid))}</span>`);
+  if(e.t)   bits.push(`<span class="m">${esc(String(e.t))}</span>`);
+  return `<div class="gw-tr">${bits.join(' ')}</div>`;
+}
+
+function kwLine(line){
+  const s = String(line);
+  const miss = /^\S+\s+MISS\b/.test(s);
+  return `<div class="gw-line${miss ? ' miss' : ''}">${miss ? '<span class="tagnote">⚠ 漏拦</span> ' : ''}${esc(s)}</div>`;
+}
+
+async function loadTrace(){
+  const eg = $g('#kwEgress'), un = $g('#kwUnmatched'), fl = $g('#kwFiles');
+  const empty = (el, msg) => { el.innerHTML = `<div class="empty">${esc(msg)}</div>`; };
+  if(!GW.svc || !GW.svc.running){
+    empty(eg, '读不到:网关没在跑。它在跑的时候这里会逐条列出被拦下的请求。');
+    empty(un, '读不到:网关没在跑。这一份记的是"认不出却发往 Kiro 域名"的请求。');
+    $g('#kwEgN').textContent = ''; $g('#kwUnN').textContent = ''; fl.innerHTML = '';
+    return;
+  }
+  const { json, status } = await gw('/kiro/trace?tail=100');
+  if(!json || !json.ok){
+    const why = '读不到留痕:' + ((json && json.error) || ('控制面返回 HTTP ' + status));
+    empty(eg, why); empty(un, why);
+    $g('#kwEgN').textContent = ''; $g('#kwUnN').textContent = ''; fl.innerHTML = '';
+    return;
+  }
+  const rows = json.egress || [];
+  $g('#kwEgN').textContent = rows.length ? rows.length + ' 行' : '';
+  eg.innerHTML = rows.length ? rows.map(kwRow).join('')
+    : '<div class="empty">没有记录:还没有请求被拦下过(这个文件是空的)——'
+      + '这是"没发生过",不是"功能没做"。</div>';
+  const lines = json.unmatched || [];
+  $g('#kwUnN').textContent = lines.length ? lines.length + ' 行' : '';
+  un.innerHTML = lines.length ? lines.map(kwLine).join('')
+    : '<div class="empty">没有记录:没有"认不出却发往 Kiro 域名"的请求(这个文件是空的)。</div>';
+  const f = json.files || {};
+  fl.innerHTML = f.egress
+    ? `留痕文件(绝对路径,自己去翻):<br>已拦下 <code>${esc(f.egress)}</code><br>`
+      + `未识别 <code>${esc(f.unmatched || '')}</code>`
+    : '';
+}
+
+function renderKiro(){
+  const k = (GW.cfg && GW.cfg.kiro) || null;
+  const on = k ? k.webSearch !== false : null;          // 默认 true,与网关的默认一致
+  $g('#kwState').textContent = on === null ? 'webSearch = 未知' : 'webSearch = ' + String(on);
+  $g('#kwPath').innerHTML = on === null
+    ? '读不到当前配置(网关没起,或控制面没应答),所以这一格现在既不能说"转发"也不能说"丢弃"。'
+    : (on
+        ? 'web_search 现在:<b>被拦下后原样转发给 AWS</b>,搜索词记进下面的留痕。'
+        : 'web_search 现在:<b>被拦下,本地丢弃</b> —— Kiro 里的搜索会表现为<b>没有结果</b>。');
+  const b = $g('#kwToggle');
+  b.disabled = on === null;
+  b.textContent = on === null ? '—' : (on ? '关掉转发(改为本地丢弃)' : '打开转发(恢复给 AWS)');
+
+  const ide = k && k.ide ? k.ide : null;
+  $g('#kwIde').textContent = !ide ? '读不到'
+    : (ide.enabled ? `开 · KRS ${ide.krsPort} / CPS ${ide.cpsPort}` : '关');
+
+  return loadTrace();
+}
+
+
+async function refreshPresets(){
+  const ps = await gw('/presets');
+  const fresh = ps.json && ps.json.presets;
+  if(fresh && Object.keys(fresh).length){ GW.presets = fresh; fillPresets(); }
+}
+
+$g('#fPreset').addEventListener('change', applyPreset);
+$g('#fReset').addEventListener('click', () => { fillForm(); say('#fMsg', '已重载这套上游的初始值'); toast('已重载'); });
+$g('#fSave').addEventListener('click', async () => {
+  if(busy) return;
+  const id = upEditId;
+  const before = new Set(upstreams().map(u => u.id));
+  const pk = pendingKey;
+  setBusy(true);
+  say('#fMsg', '保存中…');
+  let json = {};
+  try {
+    const payload = {
+      op: id ? 'update' : 'add',
+      ...(id ? { id } : {}),
+      name: $g('#fName').value.trim() || '未命名上游',
+      preset: $g('#fPreset').value, apiType: $g('#fApiType').value,
+      baseUrl: $g('#fUrl').value.trim(), model: $g('#fModel').value.trim(), models: formModels,
+      ...($g('#fReason').value ? { reasoning: $g('#fReason').value } : {}),
+    };
+    ({ json } = await gw('/upstreams', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload) }));
+  } catch(e) {
+    json = { error: String((e && e.message) || e) };
+  } finally {
+    setBusy(false);
+  }
+  if(json.ok){
+    let addedId = null;
+    if(!id && json.status && Array.isArray(json.status.upstreams)){
+      const added = json.status.upstreams.find(u => !before.has(u.id));
+      if(added){ addedId = added.id; upSel = added.id; }
+    }
+    let keyWarning = null;
+    if(!id && pk && !addedId) keyWarning = '没有拿到新上游 id，钥匙未写入';
+    if(!id && pk && addedId){
+      setBusy(true);
+      try {
+        const kr = await gw('/keys', { method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ upstreamId: addedId, secret: pk.secret, label: pk.label }) });
+        if(!kr.json || kr.json.ok === false) keyWarning = (kr.json && kr.json.error) || '钥匙写入失败';
+      } catch(e) { keyWarning = String((e && e.message) || e); }
+      finally { setBusy(false); }
+    }
+    if(keyWarning) toast('上游已保存，但钥匙写入失败：' + keyWarning, 'err');
+    else toast('已保存', 'ok');
+    closeUpEditor();
+    await reload().catch(() => {});
+  } else {
+    say('#fMsg', '保存失败:' + (json.error || '未知错误'), 'err');
+    toast(json.error || '保存失败', 'err');
+  }
+});
+$g('#kwToggle').addEventListener('click', async () => {
+  if(busy) return;
+  const k = (GW.cfg && GW.cfg.kiro) || null;
+  if(!k){ say('#kwMsg', '读不到当前配置,不敢盲改', 'err'); toast('读不到当前配置', 'err'); return; }
+  const on = k.webSearch !== false;
+  setBusy(true);
+  say('#kwMsg', '切换中…');
+  let json = {};
+  try {
+    ({ json } = await gw('/config', { method: 'PUT', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ kiro: Object.assign({}, k, { webSearch: !on }) }) }));
+  } catch(e) {
+    json = { error: String((e && e.message) || e) };
+  } finally { setBusy(false); }        // 出口只有一条:否则一次异常就把按钮永远冻住
+  if(json.ok){
+    say('#kwMsg', `已${on ? '关掉转发' : '打开转发'} ✓ ${stamp()}`, 'ok');
+    toast(on ? 'web_search 改为本地丢弃' : 'web_search 恢复转发给 AWS', 'ok');
+    await reload().catch(() => {});     // 状态以网关上的为准,不在本地反推
+  } else {
+    say('#kwMsg', '切换失败:' + (json.error || '未知错误'), 'err');
+    toast(json.error || '切换失败', 'err');
+  }
+});
+$g('#kwTrace').addEventListener('click', async () => {
+  if(busy) return;
+  setBusy(true);
+  say('#kwTraceMsg', '读取中…');
+  try { await loadTrace(); say('#kwTraceMsg', `已刷新 ✓ ${stamp()}`, 'ok'); }
+  catch(e) { say('#kwTraceMsg', '读不到:' + String((e && e.message) || e), 'err'); }
+  finally { setBusy(false); }
+});
+['#fName', '#fPreset', '#fApiType', '#fUrl', '#fModel', '#fReason'].forEach(s => $g(s).addEventListener('input', () => say('#fMsg', '')));
+$g('#fPreset').addEventListener('change', () => say('#fMsg', ''));
+$g('#fApiType').addEventListener('change', checkType);
+$g('#fReason').addEventListener('change', () => { say('#fMsg', ''); renderReason(); });
+$g('#upEditorClose').addEventListener('click', closeUpEditor);
+$g('#upCancel').addEventListener('click', closeUpEditor);
+$g('#upEditor').addEventListener('close', () => { upEditId = null; formUp = null; });
+document.querySelectorAll('.gw-snippet').forEach(el => {
+  el.addEventListener('click', () => {
+    navigator.clipboard.writeText(el.textContent)
+      .then(() => toast('已复制接入片段', 'ok')).catch(() => toast('复制失败', 'err'));
+  });
+});
+
+let upSel = null;
+let upEditId = null;   // 正在编辑的上游;null = 正在新增
+let formUp = null;     // 表单当前对应的上游对象(或新增草稿)
+let pendingKey = null; // 新增上游时先暂存一把钥匙,保存上游后再写钥匙串
+let formModels = [];   // 当前编辑弹窗里的模型目录
+let modelCatalog = []; // 从上游拉到的可选模型
+let modelChecked = new Set();
+
+function upstreams(){ return (GW.cfg && GW.cfg.upstreams) || []; }
+function currentUp(){ return upstreams().find(u => u.id === (GW.cfg && GW.cfg.activeUpstreamId)) || null; }
+function editingUp(){ return upEditId ? upstreams().find(u => u.id === upEditId) || null : null; }
+
+function presetLabel(id){ return (GW.presets[id] && GW.presets[id].label) || id || '自定义'; }
+
+function renderUpstreams(){
+  const box = $g('#upList');
+  const list = upstreams();
+  if(!box) return;
+  if(!list.length){
+    box.innerHTML = '<div class="empty">还没有上游，点下面「添加上游」</div>';
+    renderKeys();
+    return;
+  }
+  if(!upSel || !list.some(u => u.id === upSel)) upSel = (GW.cfg && GW.cfg.activeUpstreamId) || list[0].id;
+  box.innerHTML = list.map(u => {
+    const keys = u.keys || [];
+    const hasKey = keys.some(k => k.has && !k.invalid);
+    return `<div class="gw-provider-row${u.id === upSel ? ' on' : ''}" data-id="${esc(u.id)}">
+      <span class="gw-provider-dot ${hasKey ? 'on' : ''}" aria-hidden="true"></span>
+      <div class="gw-provider-main">
+        <div class="gw-provider-name">${esc(u.name || u.id)}${u.active ? '<span>当前</span>' : ''}</div>
+        <div class="gw-provider-sub">${esc(presetLabel(u.preset))} · ${esc(u.model || '未选模型')} · ${keys.length} 把钥匙</div>
+      </div>
+      <div class="gw-provider-actions">
+        ${u.active ? '' : `<button class="btn" data-use="${esc(u.id)}" type="button">设为当前</button>`}
+        <button class="btn" data-edit="${esc(u.id)}" type="button">编辑</button>
+        <button class="btn danger" data-del="${esc(u.id)}" type="button">删除</button>
+      </div>
+    </div>`;
+  }).join('');
+  box.querySelectorAll('.gw-provider-row').forEach(el => el.addEventListener('click', () => openUpEditor(el.dataset.id)));
+  box.querySelectorAll('[data-edit]').forEach(el => el.addEventListener('click', (ev) => { ev.stopPropagation(); openUpEditor(el.dataset.edit); }));
+  box.querySelectorAll('[data-use]').forEach(el => el.addEventListener('click', (ev) => { ev.stopPropagation(); useUpstream(el.dataset.use); }));
+  box.querySelectorAll('[data-del]').forEach(el => el.addEventListener('click', (ev) => { ev.stopPropagation(); removeUpstream(el.dataset.del); }));
+  renderKeys();
+  renderFailover();
+}
+
+function renderKeys(){
+  const box = $g('#keyList');
+  if(!box) return;
+  const hint = $g('#edKeyHint');
+  const note = $g('#edKeyNote');
+  const btn = $g('#keyAdd');
+
+  if(!upEditId){
+    if(hint) hint.textContent = pendingKey ? '1 把待保存' : '保存时添加';
+    if(note) note.textContent = '新增上游时可以先填一把钥匙，保存上游时一并写入钥匙串；保存后可再加多把。';
+    if(btn) btn.textContent = '暂存';
+    box.innerHTML = pendingKey
+      ? `<div class="up-row"><span class="nm">${esc(pendingKey.label || '初始钥匙')}</span><span class="meta">保存时写入钥匙串</span><span class="gw-key-acts"><button class="btn" data-pending-remove="1" type="button">移除</button></span></div>`
+      : '<div class="empty">还没有钥匙</div>';
+    box.querySelectorAll('[data-pending-remove]').forEach(el => el.addEventListener('click', () => {
+      pendingKey = null;
+      renderKeys();
+    }));
+    return;
+  }
+
+  const up = editingUp();
+  const keys = (up && up.keys) || [];
+  if(hint) hint.textContent = keys.length ? `${keys.length} 把` : '未配置';
+  if(note) note.textContent = '同一套上游可以有多把钥匙。失败切换时先换同套里没失效的下一把，再换下一套上游。密钥只进 macOS 钥匙串，不落盘、不回显、没有读取入口。';
+  if(btn) btn.textContent = '添加';
+  box.innerHTML = keys.length ? keys.map(k => `<div class="up-row" data-key="${esc(k.id)}">
+      <span class="nm">${esc(k.label || k.id)}</span>
+      <span class="meta">${k.has ? '在钥匙串' : '不在钥匙串'}${k.invalid ? ' · 已失效' : ''}</span>
+      <span class="gw-key-acts">
+        ${up.keyId === k.id ? '<span class="bd ok">选用</span>' : `<button class="btn" data-act="use" data-key="${esc(k.id)}" type="button">使用</button>`}
+        <button class="btn" data-act="invalid" data-key="${esc(k.id)}" type="button">${k.invalid ? '恢复' : '标失效'}</button>
+        <button class="btn danger" data-act="remove" data-key="${esc(k.id)}" type="button">删除</button>
+      </span>
+    </div>`).join('') : '<div class="empty">还没有钥匙，先在下面加一把</div>';
+  box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => keyAct(b.dataset.act, b.dataset.key)));
+}
+
+function renderModels(){
+  const box = $g('#modelList');
+  if(!box) return;
+  const def = (formUp && formUp.model) || '';
+  const added = formModels.filter(m => m && m !== def);
+  const rows = [];
+  rows.push(`<div class="up-row"><span class="nm">${esc(def || '默认模型')}</span><span class="meta">默认</span><span class="gw-key-acts"><span class="bd ok">始终可用</span></span></div>`);
+  for(const m of added){
+    rows.push(`<div class="up-row"><span class="nm">${esc(m)}</span><span class="meta">可点名</span><span class="gw-key-acts"><button class="btn" data-model-remove="${esc(m)}" type="button">移除</button></span></div>`);
+  }
+  box.innerHTML = rows.join('');
+  box.querySelectorAll('[data-model-remove]').forEach(el => el.addEventListener('click', () => {
+    formModels = formModels.filter(x => x !== el.dataset.modelRemove);
+    renderModels();
+  }));
+  const note = $g('#modelNote');
+  if(note) note.textContent = def
+    ? `默认模型 ${def} 始终可用；目录里的模型会出现在 /v1/models，保存后生效。`
+    : '默认模型来自这套上游；目录里的模型会出现在 /v1/models，保存后生效。';
+}
+
+function renderModelOptions(){
+  const box = $g('#modelOptions');
+  if(!box) return;
+  const q = ($g('#modelSearch') && $g('#modelSearch').value || '').trim().toLowerCase();
+  const list = modelCatalog.filter(id => !q || id.toLowerCase().includes(q));
+  box.innerHTML = list.length
+    ? list.map(id => `<label class="gw-model-opt"><input type="checkbox" data-model="${esc(id)}"${modelChecked.has(id) ? ' checked' : ''}><span>${esc(id)}</span></label>`).join('')
+    : '<div class="empty">没有匹配的模型</div>';
+  box.querySelectorAll('input[data-model]').forEach(cb => cb.addEventListener('change', () => {
+    if(cb.checked) modelChecked.add(cb.dataset.model);
+    else modelChecked.delete(cb.dataset.model);
+  }));
+}
+
+async function openModelPicker(){
+  if(busy) return;
+  const msg = $g('#modelMsg');
+  if(msg) msg.textContent = '正在获取可用模型…';
+  setBusy(true);
+  let json = {};
+  try {
+    ({ json } = await gw('/models', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        upstreamId: upEditId || undefined,
+        baseUrl: $g('#fUrl').value.trim(),
+        apiType: $g('#fApiType').value,
+        ...(pendingKey ? { secret: pendingKey.secret } : {}),
+      }) }));
+  } catch(e) { json = { error: String((e && e.message) || e) }; }
+  finally { setBusy(false); }
+  if(!json.ok){ say('#modelMsg', json.error || '获取失败', 'err'); toast(json.error || '获取失败', 'err'); return; }
+  modelCatalog = Array.isArray(json.models) ? json.models : [];
+  modelChecked = new Set(formModels);
+  const search = $g('#modelSearch');
+  if(search) search.value = '';
+  renderModelOptions();
+  const dlg = $g('#modelPicker');
+  if(dlg && !dlg.open) dlg.showModal();
+  say('#modelMsg', `已获取 ${modelCatalog.length} 个模型`, 'ok');
+}
+
+function openUpEditor(id){
+  const u = id ? upstreams().find(x => x.id === id) : null;
+  if(id && !u) return;
+  upEditId = u ? u.id : null;
+  if(u) upSel = u.id;
+  pendingKey = null;
+  formModels = u && Array.isArray(u.models) ? u.models.slice() : [];
+  modelCatalog = [];
+  modelChecked = new Set();
+  formUp = u ? Object.assign({}, u) : {
+    id: null, name: '新上游', preset: 'custom', apiType: 'openai',
+    baseUrl: '', model: '', reasoning: 'auto', keys: [],
+  };
+  const dlg = $g('#upEditor');
+  if(!dlg) return;
+  $g('#upEditorTitle').textContent = u ? '编辑上游' : '添加上游';
+  $g('#fMsg').textContent = '';
+  fillForm();
+  renderModels();
+  renderUpstreams();
+  if(!dlg.open) dlg.showModal();
+}
+
+function closeUpEditor(){
+  const dlg = $g('#upEditor');
+  if(dlg && dlg.open) dlg.close();
+  upEditId = null;
+  formUp = null;
+  pendingKey = null;
+}
+
+async function useUpstream(id){
+  if(busy || !id) return;
+  setBusy(true);
+  let json = {};
+  try {
+    ({ json } = await gw('/upstreams', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ op: 'use', id }) }));
+  } catch(e) { json = { error: String(e.message || e) }; }
+  finally { setBusy(false); }
+  if(json.ok){ upSel = id; toast('已切换', 'ok'); await reload().catch(() => {}); }
+  else toast(json.error || '切换失败', 'err');
+}
+
+async function removeUpstream(id){
+  if(busy || !id) return;
+  const u = upstreams().find(x => x.id === id);
+  if(!confirm(`删除上游「${(u && (u.name || u.id)) || id}」?它的钥匙仍留在钥匙串里，但配置里不再引用。`)) return;
+  setBusy(true);
+  let json = {};
+  try {
+    ({ json } = await gw('/upstreams', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ op: 'remove', id }) }));
+  } catch(e) { json = { error: String(e.message || e) }; }
+  finally { setBusy(false); }
+  if(json.ok){
+    if(upEditId === id) closeUpEditor();
+    if(upSel === id) upSel = null;
+    toast('已删除', 'ok');
+    await reload().catch(() => {});
+  } else toast(json.error || '删除失败', 'err');
+}
+
+function renderFailover(){
+  const on = !(GW.cfg && GW.cfg.failover === false);
+  $g('#foState').textContent = GW.cfg ? (on ? '开' : '关') : '—';
+  const b = $g('#foToggle');
+  b.disabled = !GW.cfg;
+  b.textContent = GW.cfg ? (on ? '关掉自动切换' : '打开自动切换') : '—';
+  renderMetrics();
+}
+
+function renderMetrics(){
+  const set = (id, text) => { const el = $g(id); if(el) el.textContent = text; };
+  const s = GW.svc || {};
+  const cfg = GW.cfg;
+  const st = (cfg && cfg.upstream) || {};
+  const on = !!s.running;
+  set('#gwMState', on ? '运行中' : '已停止');
+  set('#gwMStateSub', on ? (s.pid ? `pid ${s.pid}` : '托管中') : '点右上启动');
+  set('#gwMUpstream', st.name || st.preset || st.model || '—');
+  set('#gwMUpstreamSub', st.model ? `${st.model}${st.apiType ? ' · ' + st.apiType : ''}` : (on ? '未配置' : '—'));
+  const up = currentUp();
+  const keys = (up && up.keys) || [];
+  set('#gwMKeys', cfg ? (cfg.hasKey ? '已写入' : '未写入') : '—');
+  set('#gwMKeysSub', keys.length ? `${keys.length} 把钥匙` : (cfg ? '还没有钥匙' : '—'));
+}
+
+async function loadHistory(){
+  const box = $g('#hsList');
+  if(!GW.svc || !GW.svc.running){ box.innerHTML = '<div class="empty">网关没在跑</div>'; return; }
+  const { json } = await gw('/history');
+  const rows = (json && json.events) || [];
+  $g('#hsN').textContent = rows.length ? rows.length + ' 条' : '';
+  box.innerHTML = rows.length ? rows.map(e => `<div class="up-row">
+      <span class="meta">${esc(String(e.ts || '').slice(11, 19))}</span>
+      <span class="nm">${esc(e.action || '')}</span>
+      <span class="meta">${esc(e.from || '—')} → ${esc(e.to || '—')}</span>
+      <span class="meta">${esc(e.by || '')}</span>
+      ${e.canRollback ? `<button class="btn cur" data-ts="${esc(e.ts)}" type="button">回滚</button>` : ''}
+    </div>`).join('') : '<div class="empty">还没有切换记录</div>';
+  box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => doRollback(b.dataset.ts)));
+}
+
+async function keyAct(op, id){
+  if(busy) return;
+  const up = editingUp();
+  if(!up) return;
+  const k = (up.keys || []).find(x => x.id === id);
+  if(op === 'remove' && !confirm(`删除钥匙「${(k && (k.label || k.id)) || id}」?删除后不再用于自动切换。`)) return;
+  setBusy(true);
+  let json = {};
+  try {
+    ({ json } = await gw('/keys', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ op, id, upstreamId: up.id, invalid: op === 'invalid' ? !(k && k.invalid) : undefined }) }));
+  } catch(e) { json = { error: String(e.message || e) }; }
+  finally { setBusy(false); }
+  if(json.ok){
+    if(json.warning) toast(json.warning, 'err');
+    await reload().catch(() => {});
+  } else { say('#keyMsg', json.error || '失败', 'err'); }
+}
+
+async function doRollback(ts){
+  if(busy || !confirm('回滚到这一条之前的配置?')) return;
+  setBusy(true);
+  let json = {};
+  try {
+    ({ json } = await gw('/rollback', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ts }) }));
+  } catch(e) { json = { error: String(e.message || e) }; }
+  finally { setBusy(false); }
+  if(json.ok){ toast('已回滚', 'ok'); await reload().catch(() => {}); }
+  else toast(json.error || '回滚失败', 'err');
+}
+
+$g('#upAdd').addEventListener('click', () => { if(!busy) openUpEditor(null); });
+$g('#keyAdd').addEventListener('click', async () => {
+  if(busy) return;
+  const secret = $g('#keySecret').value.trim();
+  const label = $g('#keyLabel').value.trim();
+  if(secret.length < 8){ say('#keyMsg', '密钥太短(至少 8 位)', 'err'); return; }
+  if(!upEditId){
+    pendingKey = { secret, label };
+    $g('#keySecret').value = '';
+    $g('#keyLabel').value = '';
+    say('#keyMsg', '已暂存,保存上游时写入', 'ok');
+    renderKeys();
+    return;
+  }
+  const up = editingUp();
+  if(!up){ say('#keyMsg', '上游不存在', 'err'); return; }
+  setBusy(true);
+  let json = {};
+  try {
+    ({ json } = await gw('/keys', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ upstreamId: up.id, secret, label }) }));
+  } catch(e) { json = { error: String(e.message || e) }; }
+  finally { setBusy(false); }
+  if(json.ok){
+    $g('#keyLabel').value = '';
+    $g('#keySecret').value = '';
+    say('#keyMsg', '已加一把 ✓', 'ok');
+    await reload().catch(() => {});
+  } else say('#keyMsg', json.error || '失败', 'err');
+});
+$g('#modelFetch').addEventListener('click', openModelPicker);
+$g('#modelAdd').addEventListener('click', openModelPicker);
+$g('#modelRestore').addEventListener('click', () => {
+  formModels = [];
+  renderModels();
+  say('#modelMsg', '已恢复为只暴露默认模型，保存后生效', 'ok');
+});
+$g('#modelSearch').addEventListener('input', renderModelOptions);
+$g('#modelClear').addEventListener('click', () => { modelChecked.clear(); renderModelOptions(); });
+$g('#modelPickerCancel').addEventListener('click', () => $g('#modelPicker').close());
+$g('#modelPickerClose').addEventListener('click', () => $g('#modelPicker').close());
+$g('#modelPickerAdd').addEventListener('click', () => {
+  for(const m of modelChecked) if(m && !formModels.includes(m)) formModels.push(m);
+  $g('#modelPicker').close();
+  renderModels();
+  say('#modelMsg', '已加入模型目录，保存后生效', 'ok');
+});
+$g('#foToggle').addEventListener('click', async () => {
+  if(busy || !GW.cfg) return;
+  const on = GW.cfg.failover === false;
+  setBusy(true);
+  let json = {};
+  try {
+    ({ json } = await gw('/failover', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ on }) }));
+  } catch(e) { json = { error: String(e.message || e) }; }
+  finally { setBusy(false); }
+  if(json.ok){ toast(on ? '已打开自动切换' : '已关掉自动切换', 'ok'); await reload().catch(() => {}); }
+  else say('#foMsg', json.error || '失败', 'err');
+});
+
+document.querySelectorAll('[data-client-tab]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const id = btn.dataset.clientTab;
+    document.querySelectorAll('[data-client-tab]').forEach((b) => {
+      const on = b === btn;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-client-pane]').forEach((pane) => {
+      pane.hidden = pane.dataset.clientPane !== id;
+    });
+  });
+});
+
+PAGE.dim = '#tabGw';
+PAGE.afterStatus = renderMetrics;
+PAGE.offline = () => { renderKeys(); renderKiro().catch(() => {}); renderMetrics(); };
+PAGE.afterBoot = async () => {
+  await refreshPresets(); renderUpstreams(); renderKiro();
+  await loadLog(); await loadHistory().catch(() => {});
+  renderMetrics();
+};
+PAGE.afterTest = loadLog;
+
+fillPresets();                 // 先用手上这份(生成期烙的)渲染,不等网关
+boot();
+</script>
+</body>
+</html>
